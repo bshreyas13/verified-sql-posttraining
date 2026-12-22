@@ -1,0 +1,211 @@
+[
+  {
+    "filename": "unsloth__Qwen2.5_Coder_1.5B_Tool_Calling.ipynb",
+    "category": "Unsloth / LoRA-QLoRA SFT",
+    "relevance": "Exact Qwen2.5-Coder-1.5B model fine-tuning with Unsloth",
+    "repo": "unslothai/notebooks",
+    "commit": "721738b629b5d21611784e593df3d7350a33a536",
+    "upstream_path": "nb/Qwen2.5_Coder_(1.5B)-Tool_Calling.ipynb",
+    "source_url": "https://github.com/unslothai/notebooks/blob/721738b629b5d21611784e593df3d7350a33a536/nb/Qwen2.5_Coder_%281.5B%29-Tool_Calling.ipynb",
+    "cells": 58,
+    "bytes": 338683
+  },
+  {
+    "filename": "unsloth__Qwen2.5_Coder_14B_Conversational.ipynb",
+    "category": "Unsloth / LoRA-QLoRA SFT",
+    "relevance": "Qwen2.5-Coder conversational chat-template SFT reference",
+    "repo": "unslothai/notebooks",
+    "commit": "721738b629b5d21611784e593df3d7350a33a536",
+    "upstream_path": "nb/Qwen2.5_Coder_(14B)-Conversational.ipynb",
+    "source_url": "https://github.com/unslothai/notebooks/blob/721738b629b5d21611784e593df3d7350a33a536/nb/Qwen2.5_Coder_%2814B%29-Conversational.ipynb",
+    "cells": 44,
+    "bytes": 257962
+  },
+  {
+    "filename": "unsloth__Qwen2.5_7B_Alpaca_SFT_LoRA.ipynb",
+    "category": "Unsloth / LoRA-QLoRA SFT",
+    "relevance": "Classic Unsloth Qwen2.5 LoRA/QLoRA SFT walkthrough",
+    "repo": "unslothai/notebooks",
+    "commit": "721738b629b5d21611784e593df3d7350a33a536",
+    "upstream_path": "nb/Qwen2.5_(7B)-Alpaca.ipynb",
+    "source_url": "https://github.com/unslothai/notebooks/blob/721738b629b5d21611784e593df3d7350a33a536/nb/Qwen2.5_%287B%29-Alpaca.ipynb",
+    "cells": 31,
+    "bytes": 184241
+  },
+  {
+    "filename": "unsloth__Qwen2.5_3B_GRPO.ipynb",
+    "category": "Unsloth / RL (GRPO)",
+    "relevance": "Unsloth Qwen2.5 GRPO RL with custom Python reward functions",
+    "repo": "unslothai/notebooks",
+    "commit": "721738b629b5d21611784e593df3d7350a33a536",
+    "upstream_path": "nb/Qwen2.5_(3B)-GRPO.ipynb",
+    "source_url": "https://github.com/unslothai/notebooks/blob/721738b629b5d21611784e593df3d7350a33a536/nb/Qwen2.5_%283B%29-GRPO.ipynb",
+    "cells": 27,
+    "bytes": 993922
+  },
+  {
+    "filename": "unsloth__Advanced_Llama3.1_3B_GRPO_LoRA.ipynb",
+    "category": "Unsloth / RL (GRPO + LoRA)",
+    "relevance": "Advanced GRPO + LoRA reward shaping and rollout settings",
+    "repo": "unslothai/notebooks",
+    "commit": "721738b629b5d21611784e593df3d7350a33a536",
+    "upstream_path": "nb/Advanced_Llama3_1_(3B)_GRPO_LoRA.ipynb",
+    "source_url": "https://github.com/unslothai/notebooks/blob/721738b629b5d21611784e593df3d7350a33a536/nb/Advanced_Llama3_1_%283B%29_GRPO_LoRA.ipynb",
+    "cells": 53,
+    "bytes": 685223
+  },
+  {
+    "filename": "trl__grpo_sql_agent.ipynb",
+    "category": "Hugging Face TRL / RL (SQL GRPO)",
+    "relevance": "Official TRL GRPO notebook for SQL verification tasks",
+    "repo": "huggingface/trl",
+    "commit": "99222501671b6f44a3601d06b7ab4b05efc8eacd",
+    "upstream_path": "examples/grpo_sql_agent/grpo_sql_agent.ipynb",
+    "source_url": "https://github.com/huggingface/trl/blob/99222501671b6f44a3601d06b7ab4b05efc8eacd/examples/grpo_sql_agent/grpo_sql_agent.ipynb",
+    "cells": 34,
+    "bytes": 26416
+  },
+  {
+    "filename": "trl__grpo_qlora.ipynb",
+    "category": "Hugging Face TRL / RL (GRPO + QLoRA)",
+    "relevance": "Official TRL GRPO with 4-bit QLoRA fallback pattern",
+    "repo": "huggingface/trl",
+    "commit": "99222501671b6f44a3601d06b7ab4b05efc8eacd",
+    "upstream_path": "examples/grpo_qlora/grpo_qlora.ipynb",
+    "source_url": "https://github.com/huggingface/trl/blob/99222501671b6f44a3601d06b7ab4b05efc8eacd/examples/grpo_qlora/grpo_qlora.ipynb",
+    "cells": 60,
+    "bytes": 60157
+  },
+  {
+    "filename": "trl__sft_qlora.ipynb",
+    "category": "Hugging Face TRL / SFT + QLoRA",
+    "relevance": "Official TRL SFTTrainer with QLoRA fallback pattern",
+    "repo": "huggingface/trl",
+    "commit": "99222501671b6f44a3601d06b7ab4b05efc8eacd",
+    "upstream_path": "examples/sft_qlora/sft_qlora.ipynb",
+    "source_url": "https://github.com/huggingface/trl/blob/99222501671b6f44a3601d06b7ab4b05efc8eacd/examples/sft_qlora/sft_qlora.ipynb",
+    "cells": 57,
+    "bytes": 42765
+  },
+  {
+    "filename": "hf_cookbook__fine_tuning_code_llm_on_single_gpu.ipynb",
+    "category": "HF Cookbook / Single-GPU Code SFT",
+    "relevance": "Single-GPU code LLM fine-tuning (LoRA/QLoRA)",
+    "repo": "huggingface/cookbook",
+    "commit": "b23df069425fe24cd9a38f8a86c5cb9e163917a0",
+    "upstream_path": "notebooks/en/fine_tuning_code_llm_on_single_gpu.ipynb",
+    "source_url": "https://github.com/huggingface/cookbook/blob/b23df069425fe24cd9a38f8a86c5cb9e163917a0/notebooks/en/fine_tuning_code_llm_on_single_gpu.ipynb",
+    "cells": 42,
+    "bytes": 39669
+  },
+  {
+    "filename": "hf_cookbook__fine_tuning_llm_grpo_trl.ipynb",
+    "category": "HF Cookbook / RL (GRPO)",
+    "relevance": "End-to-end GRPO post-training with TRL",
+    "repo": "huggingface/cookbook",
+    "commit": "b23df069425fe24cd9a38f8a86c5cb9e163917a0",
+    "upstream_path": "notebooks/en/fine_tuning_llm_grpo_trl.ipynb",
+    "source_url": "https://github.com/huggingface/cookbook/blob/b23df069425fe24cd9a38f8a86c5cb9e163917a0/notebooks/en/fine_tuning_llm_grpo_trl.ipynb",
+    "cells": 53,
+    "bytes": 997195
+  },
+  {
+    "filename": "hf_cookbook__trl_grpo_reasoning_advanced_reward.ipynb",
+    "category": "HF Cookbook / RL (Custom Rewards)",
+    "relevance": "Advanced custom verifiable reward functions in TRL GRPO",
+    "repo": "huggingface/cookbook",
+    "commit": "b23df069425fe24cd9a38f8a86c5cb9e163917a0",
+    "upstream_path": "notebooks/en/trl_grpo_reasoning_advanced_reward.ipynb",
+    "source_url": "https://github.com/huggingface/cookbook/blob/b23df069425fe24cd9a38f8a86c5cb9e163917a0/notebooks/en/trl_grpo_reasoning_advanced_reward.ipynb",
+    "cells": 40,
+    "bytes": 35063
+  },
+  {
+    "filename": "hf_cookbook__agent_text_to_sql.ipynb",
+    "category": "HF Cookbook / Text-to-SQL",
+    "relevance": "Text-to-SQL prompting & execution workflow reference",
+    "repo": "huggingface/cookbook",
+    "commit": "b23df069425fe24cd9a38f8a86c5cb9e163917a0",
+    "upstream_path": "notebooks/en/agent_text_to_sql.ipynb",
+    "source_url": "https://github.com/huggingface/cookbook/blob/b23df069425fe24cd9a38f8a86c5cb9e163917a0/notebooks/en/agent_text_to_sql.ipynb",
+    "cells": 18,
+    "bytes": 97397
+  },
+  {
+    "filename": "hf_course__ch13_grpo_finetune.ipynb",
+    "category": "HF LLM Course / RL (GRPO)",
+    "relevance": "Hugging Face LLM Course Ch. 13 GRPO walkthrough",
+    "repo": "huggingface/notebooks",
+    "commit": "616376a996f5d4a889811e5c7fec77b871690bef",
+    "upstream_path": "course/en/chapter13/grpo_finetune.ipynb",
+    "source_url": "https://github.com/huggingface/notebooks/blob/616376a996f5d4a889811e5c7fec77b871690bef/course/en/chapter13/grpo_finetune.ipynb",
+    "cells": 15,
+    "bytes": 7918
+  },
+  {
+    "filename": "hf_notebooks__qlora_peft_4bit_bnb.ipynb",
+    "category": "HF PEFT / QLoRA (bitsandbytes)",
+    "relevance": "Official PEFT + bitsandbytes 4-bit NF4 QLoRA reference",
+    "repo": "huggingface/notebooks",
+    "commit": "616376a996f5d4a889811e5c7fec77b871690bef",
+    "upstream_path": "peft/gemma_7b_english_quotes.ipynb",
+    "source_url": "https://github.com/huggingface/notebooks/blob/616376a996f5d4a889811e5c7fec77b871690bef/peft/gemma_7b_english_quotes.ipynb",
+    "cells": 10,
+    "bytes": 27590
+  },
+  {
+    "filename": "hf_smol_course__finetune_sft_peft_lora.ipynb",
+    "category": "HF Smol Course / SFT + LoRA",
+    "relevance": "SFTTrainer + PEFT LoRA walkthrough",
+    "repo": "huggingface/smol-course",
+    "commit": "b712705327d1204353a1209e991334d441b4de7e",
+    "upstream_path": "v1/3_parameter_efficient_finetuning/notebooks/finetune_sft_peft.ipynb",
+    "source_url": "https://github.com/huggingface/smol-course/blob/b712705327d1204353a1209e991334d441b4de7e/v1/3_parameter_efficient_finetuning/notebooks/finetune_sft_peft.ipynb",
+    "cells": 24,
+    "bytes": 17356
+  },
+  {
+    "filename": "hf_smol_course__load_lora_adapter.ipynb",
+    "category": "HF Smol Course / LoRA Adapters",
+    "relevance": "Saving, reloading, and merging PEFT LoRA adapters",
+    "repo": "huggingface/smol-course",
+    "commit": "b712705327d1204353a1209e991334d441b4de7e",
+    "upstream_path": "v1/3_parameter_efficient_finetuning/notebooks/load_lora_adapter.ipynb",
+    "source_url": "https://github.com/huggingface/smol-course/blob/b712705327d1204353a1209e991334d441b4de7e/v1/3_parameter_efficient_finetuning/notebooks/load_lora_adapter.ipynb",
+    "cells": 5,
+    "bytes": 183947
+  },
+  {
+    "filename": "hf_smol_course__dpo_finetuning_example.ipynb",
+    "category": "HF Smol Course / Post-Training (DPO)",
+    "relevance": "Offline preference alignment contrast (Plan Section 8E)",
+    "repo": "huggingface/smol-course",
+    "commit": "b712705327d1204353a1209e991334d441b4de7e",
+    "upstream_path": "v1/2_preference_alignment/notebooks/dpo_finetuning_example.ipynb",
+    "source_url": "https://github.com/huggingface/smol-course/blob/b712705327d1204353a1209e991334d441b4de7e/v1/2_preference_alignment/notebooks/dpo_finetuning_example.ipynb",
+    "cells": 14,
+    "bytes": 170018
+  },
+  {
+    "filename": "hf_peft__lora_clm.ipynb",
+    "category": "HF PEFT / Causal LM LoRA",
+    "relevance": "Pure PEFT causal LM LoRA training mechanics",
+    "repo": "huggingface/peft",
+    "commit": "a4c7e2c9a77204c0af98ba1d8f396f2ac50a7dd9",
+    "upstream_path": "examples/causal_language_modeling/peft_lora_clm_with_additional_tokens.ipynb",
+    "source_url": "https://github.com/huggingface/peft/blob/a4c7e2c9a77204c0af98ba1d8f396f2ac50a7dd9/examples/causal_language_modeling/peft_lora_clm_with_additional_tokens.ipynb",
+    "cells": 26,
+    "bytes": 39242
+  },
+  {
+    "filename": "hf_peft__lora_merging.ipynb",
+    "category": "HF PEFT / LoRA Adapter Merging",
+    "relevance": "LoRA adapter weight merging & multi-adapter handling",
+    "repo": "huggingface/peft",
+    "commit": "a4c7e2c9a77204c0af98ba1d8f396f2ac50a7dd9",
+    "upstream_path": "examples/multi_adapter_examples/Lora_Merging.ipynb",
+    "source_url": "https://github.com/huggingface/peft/blob/a4c7e2c9a77204c0af98ba1d8f396f2ac50a7dd9/examples/multi_adapter_examples/Lora_Merging.ipynb",
+    "cells": 6,
+    "bytes": 6867
+  }
+]
