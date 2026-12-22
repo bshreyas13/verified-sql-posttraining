@@ -1,0 +1,19 @@
+# Pinned BIRD benchmark sources and deterministic split configuration
+train_dataset_id: birdsql/bird23-train-filtered
+train_revision: "4068469807b255fcfc0816bdd520946fe460d256"
+train_file: data/train-00000-of-00001.jsonl
+
+minidev_dataset_id: birdsql/bird_mini_dev
+minidev_revision: "5b256b5a9c17478f06ed6912612e9a14d17065c8"
+minidev_file: data/mini_dev_sqlite.jsonl
+
+train_db_zip_url: "https://bird-bench.oss-cn-beijing.aliyuncs.com/train.zip"
+minidev_db_zip_url: "https://bird-bench.oss-cn-beijing.aliyuncs.com/minidev.zip"
+
+prompt_cap_tokens: 1280
+completion_cap_tokens: 256
+gold_exec_timeout_sec: 5.0
+val_db_fraction: 0.15
+train_sft_target: 1200
+minidev_subset_target: 150
+seed: 42

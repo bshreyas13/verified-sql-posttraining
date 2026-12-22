@@ -2,7 +2,7 @@
 
 A two-week research-engineering and learning project investigating whether a more discriminating, multi-instance executable reward improves out-of-distribution semantic reliability when post-training a small open-weight language model (`Qwen/Qwen2.5-Coder-1.5B-Instruct`) with SFT and GRPO on a single RTX 5070 Ti (16 GB).
 
-**Status:** Environment ready; proposed study with no experimental results yet.
+**Status:** Day 1 setup complete (Docker + GPU verified, model cached/pinned, BIRD splits frozen); no training results yet.
 
 ## Research Plan
 
@@ -91,16 +91,59 @@ This checks CUDA availability, `compute_capability == (12, 0)`, `sm_120` in `tor
 
 ### 5. Ephemeral / Offline Run Pattern
 
-Once models and datasets are cached in `~/ml-cache/huggingface`, run isolated training or verifier jobs with `--network none`:
+Once models and datasets are cached in `~/ml-cache/huggingface`, run isolated training or verifier jobs with `--network none`. Pass `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` because `transformers 4.57.6` otherwise tries to contact Hugging Face during tokenizer regex checks even when `local_files_only=True`:
 
 ```bash
 docker run --rm --gpus all --shm-size=2g --network none \
+  -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
   --user "$(id -u):$(id -g)" \
   -v "$PWD:/work" -v "$HOME/ml-cache:/cache" \
   verified-sql:5070ti python scripts/gpu_smoke.py
 ```
 
 Do not mount SSH keys, the Docker socket, or unrelated host directories during verifier execution.
+
+## Day 1 Setup: Model & BIRD Data
+
+### Pinned Model & Preflight
+
+- Model: `Qwen/Qwen2.5-Coder-1.5B-Instruct` pinned at revision `2e1fd397ee46e1388853d2af2c993145b0f1098a` in [configs/model_5070ti.yaml](configs/model_5070ti.yaml)
+- Cache weights and verify a 1-step BF16 LoRA masked-loss forward/backward pass:
+
+```bash
+docker exec verified-sql-5070ti python scripts/cache_model.py
+```
+
+Verified result: `18.46M / 1.56B` trainable LoRA params (`1.18%`), exact match between library and manual shifted cross-entropy loss (`0.437659`), peak `3.54 GiB` allocated / `4.02 GiB` reserved.
+
+### BIRD Datasets & Frozen Splits
+
+- Train metadata: `birdsql/bird23-train-filtered@4068469807b255fcfc0816bdd520946fe460d256` (6,601 rows)
+- Mini-Dev metadata: `birdsql/bird_mini_dev@5b256b5a9c17478f06ed6912612e9a14d17065c8` (500 rows)
+- Re-run data preparation (downloads `train.zip` 8.92 GB + `minidev.zip` 801 MB into gitignored `data/raw/bird/`; ~52 GB extracted on disk):
+
+```bash
+docker exec verified-sql-5070ti python -m verified_sql.data.prepare_bird
+```
+
+Frozen DB-level split summary (full provenance, SHA-256 checksums, and filter counts in [data/manifests/bird_summary.json](data/manifests/bird_summary.json) and [data/manifests/bird_splits_ids.json](data/manifests/bird_splits_ids.json); zero DB overlap verified):
+
+| Split | Rows | DBs | Notes |
+|---|---:|---:|---|
+| `bird_train_sft` | 1,200 | 54 | Balanced sample from `bird_train_all` (4,363 kept / 54 DBs) |
+| `bird_val` | 954 | 9 | Held-out training DBs |
+| `bird_minidev_compatible` | 396 | 9 | Compatible (`<=1280` prompt / `<=256` completion tokens) |
+| `bird_minidev_test_subset` | 150 | 9 | Stratified locked Test A subset (`challenging: 114, moderate: 28, simple: 8`) |
+
+Filter drops:
+- Train: `1,276` prompt over cap, `7` gold timeout, `1` completion over cap (`5,317 / 6,601` kept)
+- Mini-Dev: `89` prompt over cap, `15` completion over cap (`396 / 500` kept)
+
+Run CPU unit tests anytime:
+
+```bash
+docker exec verified-sql-5070ti pytest -v
+```
 
 ## VRAM Hygiene & GPU Monitoring
 
@@ -133,21 +176,38 @@ verified-sql-posttraining/
 ├── compose.yaml
 ├── pyproject.toml
 ├── requirements.lock
+├── configs/
+│   ├── data_bird.yaml
+│   ├── grpo_5070ti.yaml
+│   ├── model_5070ti.yaml
+│   └── sft_5070ti.yaml
+├── data/
+│   └── manifests/                  # tracked IDs, filter stats & SHA-256 hashes (raw/processed gitignored)
+│       ├── bird_splits_ids.json
+│       └── bird_summary.json
 ├── docs/
 │   └── Verified_SQL_Post_Training_Research_and_Learning_Plan.md
 ├── scripts/
+│   ├── cache_model.py
 │   └── gpu_smoke.py
-└── src/
-    └── verified_sql/
-        └── __init__.py
+├── src/
+│   └── verified_sql/
+│       ├── __init__.py
+│       ├── config.py
+│       ├── prompts.py
+│       └── data/
+│           ├── __init__.py
+│           └── prepare_bird.py
+└── tests/
+    └── test_config_and_prompts.py
 ```
 
 ## Next Steps (Day 1–10 Plan)
 
 See Section 11 of [docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md](docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md):
 
-1. Pin the `Qwen/Qwen2.5-Coder-1.5B-Instruct` revision, fetch the compatible BIRD subset, and freeze split IDs.
-2. Build and test the deterministic read-only SQLite verifier (`parser`, `executor`, `compare`) and counterexample regression tests.
+1. **(Done)** Pin `Qwen/Qwen2.5-Coder-1.5B-Instruct`, fetch the compatible BIRD subset, and freeze split IDs.
+2. **(Next — Day 2)** Build and test the deterministic read-only SQLite verifier (`parser`, `executor`, `compare`) and counterexample regression tests.
 3. Generate controlled relational schema families and fixtures, run the mutation audit, and evaluate the frozen baseline (`E0`).
 4. Run `E1` (SFT), sparse-reward diagnostics, `E1b` (continued SFT control), and paired `E2`/`E3` (GRPO with `R1` vs `R2` rewards).
 5. Evaluate all checkpoints on locked Test A (BIRD) and Test B (controlled suite) and generate plots and report.
