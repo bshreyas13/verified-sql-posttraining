@@ -4,8 +4,9 @@ A two-week research-engineering and learning project investigating whether a mor
 
 **Status:** Day 2 complete (Docker + GPU verified, model cached/pinned, BIRD splits frozen, deterministic read-only verifier + reward adapter + 55 regression tests passing); no training results yet.
 
-## Research Plan
+## Research Plan & Progress
 
+- Progress tracker (live checklist, budget, experiment matrix, provenance): [docs/PROGRESS.md](docs/PROGRESS.md)
 - Full plan, hypotheses, splits, training configs, and Day 1–10 schedule: [docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md](docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md)
 
 ### Research Questions
@@ -209,6 +210,7 @@ verified-sql-posttraining/
 │       ├── bird_splits_ids.json
 │       └── bird_summary.json
 ├── docs/
+│   ├── PROGRESS.md
 │   └── Verified_SQL_Post_Training_Research_and_Learning_Plan.md
 ├── scripts/
 │   ├── cache_model.py

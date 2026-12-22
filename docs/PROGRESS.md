@@ -1,0 +1,155 @@
+# Progress Tracker — Verified SQL Post-Training
+
+**Last updated:** 2026-12-22  
+**Current milestone:** Day 2 complete → **Next: Day 3** (controlled relational schema families & fixtures, mutation audit, baseline `E0`, pilot SFT)  
+**Repository:** `git@github.com:bshreyas13/verified-sql-posttraining.git` (private, `main`)  
+**Latest code commit before tracker:** `a9750a2`  
+**Research plan:** [Verified_SQL_Post_Training_Research_and_Learning_Plan.md](Verified_SQL_Post_Training_Research_and_Learning_Plan.md)
+
+---
+
+## Compute Budget Tracker
+
+Target: **20.0 GPU-hours** nominal (Section 7.3); hard cap: **30.0 GPU-hours** sequential on one RTX 5070 Ti (16 GB). CPU-only prep/tests tracked separately.
+
+| Work package | Planned GPU-h | Actual GPU-h | Status |
+|---|---:|---:|---|
+| GPU/container smoke, micro-exercises, E1/E2/E3 pilots | 3.0 | `< 0.1` (smoke + 1-step preflight) | In progress |
+| E0 baseline + validation oracle sampling | 1.5 | — | Pending |
+| E1 SFT (`1,300–2,000` ex × 1 epoch) | 3.0 | — | Pending |
+| E1b continued SFT (`120` locked RL prompts + gold) | 1.0 | — | Pending |
+| E2 single-instance GRPO (`R1`, ~480 rollouts) | 4.0 | — | Pending |
+| E3 suite GRPO (`R2`, ~480 rollouts) | 4.0 | — | Pending |
+| Locked final evaluation (E0/E1/E1b/E2/E3) | 3.0 | — | Pending |
+| **Nominal reserved total** | **19.5** | **`< 0.1`** | — |
+| Contingency / optional replicate seed | ≤ 10.5 | — | Reserved |
+| **Hard constraint** | **30.0** | — | — |
+
+---
+
+## 10-Day Sprint Checklist
+
+Mapped to Section 11 of the research plan.
+
+### Day 1 — Environment, Model Pinning & BIRD Splits (`DONE` — optional notebook pending)
+- [x] Create private GitHub repo `bshreyas13/verified-sql-posttraining` and configure SSH push (`git@github.com:bshreyas13/verified-sql-posttraining.git`).
+- [x] Build CUDA 12.8 Blackwell-capable Docker image (`verified-sql:5070ti`), launch dev container (`verified-sql-5070ti`), verify BF16/`sm_120` forward+backward smoke test, export `requirements.lock`.
+- [x] Create validated YAML configs (`configs/{model,sft,grpo}_5070ti.yaml`, `configs/data_bird.yaml`), `config.py`, and shared `prompts.py`.
+- [x] Cache and pin `Qwen/Qwen2.5-Coder-1.5B-Instruct@2e1fd397ee46e1388853d2af2c993145b0f1098a`; pass 1-step BF16 LoRA masked-loss preflight (`lib_loss = manual_loss = 0.437659`).
+- [x] Verify offline (`--network none`) tokenizer/config reload with `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`.
+- [x] Download BIRD filtered train (`birdsql/bird23-train-filtered`) + official SQLite DBs (`train.zip`) and Mini-Dev (`birdsql/bird_mini_dev` + `minidev.zip`); filter, verify zero DB overlap, freeze manifests in `data/manifests/`.
+- [x] Fix `exp.Replace` false-positive AST rejection (SQLite string function `REPLACE()` allowed; `REPLACE INTO` remains blocked as `exp.Command`).
+- [ ] *Optional personal exercise (Section 8A):* standalone masked-loss walkthrough notebook in `notebooks/`.
+
+### Day 2 — Deterministic Read-Only SQLite Verifier (`DONE`)
+- [x] Build `src/verified_sql/verifier/parser.py` (single-fence extraction, single-statement AST allowlist, rejects DDL/DML/PRAGMA/ATTACH/`load_extension`/`fts3_tokenizer`).
+- [x] Build `src/verified_sql/verifier/executor.py` (`spawn` subprocess, immutable read-only URI, `PRAGMA query_only=ON`, strict `set_authorizer` whitelist, progress-handler timeout + parent kill/respawn, row limit cap).
+- [x] Build `src/verified_sql/verifier/compare.py` (ordered/multiset with multiplicity, strict `NULL`, type-safe float tolerance + residual bipartite matching, 0-row column-count check).
+- [x] Build `src/verified_sql/verifier/evaluator.py` (`GoldCache` with repeatability check; `single`/`suite`/`dense` modes, optional fail-fast).
+- [x] Build `src/verified_sql/rewards.py` (TRL-compatible `make_grpo_reward_fn` for string and chat completions + `RewardBatchStats`).
+- [x] Build and verify `scripts/demo_motivating_example.py` (`DEMO_COUNTEREXAMPLE_OK`).
+- [x] Add `tests/test_verifier.py` — **55/55 tests passing** both in GPU container (`4.38s`) and CPU-only offline CI container (`--network none`, `3.48s`).
+
+### Day 3 — Controlled Fixtures, Mutation Audit, E0 & Pilot SFT (`NEXT`)
+- [ ] Build `src/verified_sql/data/generate_fixtures.py` (3–4 relational schema families: fleet/transit, retail, maintenance/logistics, optional 4th; hold out ≥1 schema family + unseen templates/compositions).
+- [ ] Generate controlled SFT (`300–500`), RL prompt pool (`150–250`, default shared 120 sequence), validation (`80–120`), and final test (`150–250`) tasks with disjoint perturbation seeds (1 base + 2 train variants; ≥5 independent test variants).
+- [ ] Run mutation audit on verified gold SQL; measure fraction passing `R1` and failing `R2`; inspect 15–25 discrepant examples.
+- [ ] Implement `src/verified_sql/evaluation/evaluate.py` and run frozen baseline `E0` (plus validation oracle best-of-4 diagnostic).
+- [ ] Implement `src/verified_sql/training/preflight.py` and run longest-context pilot SFT to measure peak VRAM and throughput.
+- [ ] *Optional personal exercise (Section 8B):* manual `LoRALinear` demo in `notebooks/`.
+
+### Day 4 — SFT Run (`E1`) (`PENDING`)
+- [ ] Implement `src/verified_sql/training/sft.py` with manifest logging (config, git commit, image digest, VRAM, tokens/sec, elapsed wall time).
+- [ ] Run `E1` LoRA SFT (1 epoch over combined `BIRD + controlled` demonstrations).
+- [ ] Verify reloadable `E1` adapter, finite gradients, assistant-only loss masking, and loss curves.
+
+### Day 5 — E0/E1 Validation & Sparse-Reward Gate (`PENDING`)
+- [ ] Evaluate `E0` and `E1` on held-out validation splits.
+- [ ] Run sparse-reward diagnostic: sample 4 completions × 30–50 validation prompts from `E1`, score both `R1` and `R2` on identical completions, measure mixed-group fraction and `R1` false positives exposed by `R2`.
+- [ ] Confirm ≥~10% nonzero-variance groups under each reward (or document/adjust before full RL).
+- [ ] *Optional personal exercise (Section 8C):* REINFORCE demo in `notebooks/`.
+
+### Day 6 — GRPO Implementation & Paired Pilots (`PENDING`)
+- [ ] Implement `src/verified_sql/training/grpo.py` using shared `E1` copy, identical prompt order, DAPO loss, `G=4`, `beta=0`.
+- [ ] Run 5–10 optimizer-update pilots for **both** `R1` and `R2` from fresh `E1` copies; confirm grouping, reward metadata, max-length VRAM (<13–14 GiB whole device), resume behavior, and step times.
+- [ ] Recalibrate and lock shared RL step count (`60–120` updates) and prompt sequence before `E1b`/`E2`/`E3`.
+- [ ] *Optional personal exercise (Section 8D):* hand-computed group advantages and clipped ratios in `notebooks/`.
+
+### Day 7 — Continued SFT Control (`E1b`) & `E2` (`R1` GRPO) (`PENDING`)
+- [ ] Run `E1b` (1 epoch continued SFT on exact locked RL prompts + gold SQL).
+- [ ] Run `E2` (GRPO with `R1` single-instance reward) from fresh `E1` copy; log groups, tokens, verifier CPU time, and checkpoints.
+
+### Day 8 — `E3` (`R2` Suite GRPO) (`PENDING`)
+- [ ] Run `E3` (GRPO with `R2` suite reward) from fresh identical `E1` copy under identical optimizer, data order, and step budget.
+- [ ] Monitor reward variance, truncation, invalid SQL, timeouts, and verifier CPU overhead.
+
+### Day 9 — Locked Final Evaluation & Analysis (`PENDING`)
+- [ ] Freeze all selected adapters before touching Test A / Test B.
+- [ ] Evaluate `E0`, `E1`, `E1b`, `E2`, `E3` on locked Test A (`bird_minidev_test_subset`, 150 tasks; stretch: 396 compatible) and Test B (controlled suite).
+- [ ] Implement `src/verified_sql/evaluation/metrics.py` and `src/verified_sql/analysis/plots.py`.
+- [ ] Compute paired `E3 − E2` delta with task-level bootstrap CIs, accidental-match rates with explicit denominators, failure-category breakdown, and cost-quality plots.
+
+### Day 10 — Reproducibility & Final Release (`PENDING`)
+- [ ] Fresh container CPU-only `pytest` verification.
+- [ ] Finalize run manifests, research note / report (`reports/`), model card, data card, limitations, and updated `README.md`.
+- [ ] Update this tracker with final measured results and retrospective.
+
+---
+
+## Experiment Matrix
+
+Do not fill metrics until measured on locked evaluation runs.
+
+| Run | Init / Data | Method | Status | BIRD Exec Acc (Test A) | Controlled Single (Test B) | Controlled Suite (Test B) | Accidental-Match Rate | GPU-h |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| `E0` | Frozen `Qwen2.5-Coder-1.5B-Instruct` | None | Pending | — | — | — | — | — |
+| `E1` | `E0` + BIRD + controlled SFT | LoRA SFT | Pending | — | — | — | — | — |
+| `E1b` | `E1` + locked RL prompts + gold | Continued SFT | Pending | — | — | — | — | — |
+| `E2` | `E1` + locked RL prompts (`R1`) | GRPO (`single`) | Pending | — | — | — | — | — |
+| `E3` | `E1` + locked RL prompts (`R2`) | GRPO (`suite`) | Pending | — | — | — | — | — |
+| `E4` *(stretch)* | `E1` + locked RL prompts (`R3`) | GRPO (`dense`) | Optional | — | — | — | — | — |
+
+---
+
+## Verified Artifacts & Provenance Log
+
+### Container & Hardware
+- **GPU:** NVIDIA GeForce RTX 5070 Ti (`15.92 GiB` / `16303 MiB`), compute capability `12.0` (`sm_120`), BF16 supported
+- **Host:** Windows driver `610.88` (CUDA UMD `13.3`), WSL 2 Ubuntu `24.04` (`6.6.87.2-microsoft-standard-WSL2`), `31 GiB` RAM
+- **Docker:** Docker Engine `29.1.3`, Docker Compose `v5.0.0`, `nvidia-container-runtime`
+- **Base image digest:** `docker.io/pytorch/pytorch:2.7.0-cuda12.8-cudnn9-runtime@sha256:7db0e1bf4b1ac274ea09cf6358ab516f8a5c7d3d0e02311bed445f7e236a5d80`
+- **Built image:** `verified-sql:5070ti` (`sha256:40203c444e57f37997ce83595f26549b3ace285601347a0755386b6ed1353007`)
+- **Key locked packages (`requirements.lock`):** `torch==2.7.0+cu128`, `trl==0.26.1`, `transformers==4.57.6`, `peft==0.18.1`, `accelerate==1.16.0`, `datasets==5.0.1`, `sqlglot==30.41.0`, `pytest==9.2.0`
+
+### Pinned Model & Datasets
+- **Model:** `Qwen/Qwen2.5-Coder-1.5B-Instruct@2e1fd397ee46e1388853d2af2c993145b0f1098a` (cached in `~/ml-cache/huggingface`)
+- **BIRD Train:** `birdsql/bird23-train-filtered@4068469807b255fcfc0816bdd520946fe460d256` (`train.zip` SHA-256: `66e9e3115b59559554013aa3b124156249f30437a6b4e4f96de3d2dfb5ae8cbc`)
+  - Kept: `5,317 / 6,601` (drops: `1,276` prompt over cap, `7` gold timeout, `1` completion over cap)
+  - `bird_train_sft`: `1,200` rows / `54` DBs (balanced sample from `bird_train_all`: `4,363` rows / `54` DBs)
+  - `bird_val`: `954` rows / `9` held-out training DBs
+- **BIRD Mini-Dev:** `birdsql/bird_mini_dev@5b256b5a9c17478f06ed6912612e9a14d17065c8` (`minidev.zip` SHA-256: `cc48ba16838204e4e214512030cb572eeb5f7bcdd999bae4b9b6ff12ec13b92f`)
+  - Kept: `396 / 500` (drops: `89` prompt over cap, `15` completion over cap)
+  - `bird_minidev_test_subset`: `150` rows / `9` DBs (`challenging: 114, moderate: 28, simple: 8`)
+- **DB isolation:** Verified zero overlap across train / val / mini-dev (`db_isolation_verified: true`). Manifests: [bird_summary.json](../data/manifests/bird_summary.json), [bird_splits_ids.json](../data/manifests/bird_splits_ids.json).
+
+### Commit History
+| Commit | Summary |
+|---|---|
+| `874d822` | Initialize private repo with research plan |
+| `87cdff9` | Add CUDA 12.8 Docker setup, GPU smoke test, lockfile, and getting-started README |
+| `a674319` | Complete Day 1 setup: configs, prompt contract, cached model, and BIRD splits |
+| `a9750a2` | Implement Day 2 read-only SQLite verifier, reward adapter, demo, and 55 tests |
+
+### Pitfalls Found & Resolved
+- **Docker build-time `sm_120` check:** `torch.cuda.get_arch_list()` returns `[]` during `docker build` without an attached GPU. Kept `torch.version.cuda` check in `Dockerfile` and `sm_120` check at runtime in `scripts/gpu_smoke.py`.
+- **HTTPS `git push` hang:** Switched `origin` remote and `gh` default protocol to `ssh`.
+- **`transformers 4.57.6` offline mode:** Tokenizer regex check contacts HF even with `local_files_only=True`; always pass `-e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1` with `--network none`.
+- **SQLite `REPLACE()` false positive:** `sqlglot` parses read-only string function `REPLACE(s, a, b)` as `exp.Replace` (whereas DML `REPLACE INTO` parses as `exp.Command`). Removed `"Replace"` from forbidden AST names; regression-tested both forms.
+- **CPU-only CI `SFTConfig(bf16=True)`:** `TrainingArguments.__post_init__` rejects `bf16=True` on CPU-only machines; unit test now checks YAML `bf16 is True` and passes `torch.cuda.is_available() and torch.cuda.is_bf16_supported()` when constructing the TRL config object.
+
+---
+
+## Operational Notes & Risks
+- **Shared desktop VRAM:** Windows desktop apps consumed ~3.8 GiB of the 16 GiB RTX 5070 Ti during setup. Close unnecessary GPU-accelerated apps before SFT/GRPO to keep whole-device peak under 13–14 GiB.
+- **Disk usage:** `data/raw/` is ~`52 GB` (276 GB free on `/`). Raw `.zip` archives can be removed after training data extraction is no longer needed.
+- **Test isolation:** Never inspect or tune prompts, hyperparameters, or checkpoints on `bird_minidev_test_subset` or controlled Test B.
