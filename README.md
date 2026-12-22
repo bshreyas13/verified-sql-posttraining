@@ -27,15 +27,16 @@ Validated on this workstation (`2026-12-22`):
 | WSL 2 | Ubuntu `24.04` (kernel `6.6.87.2-microsoft-standard-WSL2`), `31 GiB` host RAM |
 | Docker | Docker Engine `29.1.3`, Docker Compose `v5.0.0`, `nvidia-container-runtime` |
 | Base image | `docker.io/pytorch/pytorch:2.7.0-cuda12.8-cudnn9-runtime@sha256:7db0e1bf4b1ac274ea09cf6358ab516f8a5c7d3d0e02311bed445f7e236a5d80` |
-| Built image | `verified-sql:5070ti` (`sha256:40203c444e57f37997ce83595f26549b3ace285601347a0755386b6ed1353007`) |
-| Dev container | `verified-sql-5070ti` (non-root UID/GID `1000:1000`, `shm_size: 2gb`) |
+| Built image | `verified-sql:5070ti` (`sha256:3a9e941b89d0fd543635ee40f670e97e7d482ff21a4162104c48dac0643f9ca3`) |
+| Optional Unsloth image | `verified-sql:5070ti-unsloth` (`sha256:602e58945ede1cd1a61bd2f44cbfab718aebb184632674af9542c289a80bebc9`, [Dockerfile.unsloth](Dockerfile.unsloth)) |
+| Dev container | `verified-sql-5070ti` (non-root UID/GID `1000:1000`, `shm_size: 2gb`, `127.0.0.1:8888:8888`) |
 
 Key locked versions (full freeze in [requirements.lock](requirements.lock)):
 
 - `torch==2.7.0+cu128` (`CUDA 12.8`), `torchvision==0.22.0+cu128`, `torchaudio==2.7.0+cu128`
 - `trl==0.26.1` (`SFTConfig`, `GRPOConfig` verified)
-- `transformers==4.57.6`, `peft==0.18.1`, `accelerate==1.16.0`, `datasets==5.0.1`
-- `sqlglot==30.41.0`, `pytest==9.2.0`, `pyyaml==6.0.2`, `pandas==3.1.2`, `matplotlib==3.11.2`
+- `transformers==4.57.6`, `peft==0.18.1`, `accelerate==1.16.0`, `datasets==5.0.1`, `bitsandbytes==0.51.0` (4-bit NF4 verified on `sm_120`)
+- `sqlglot==30.41.0`, `pytest==9.2.0`, `pyyaml==6.0.2`, `pandas==3.1.2`, `matplotlib==3.11.2`, `jupyterlab==4.7.0`
 
 ## Getting Started
 
@@ -72,6 +73,20 @@ Open an interactive shell inside the container:
 
 ```bash
 docker exec -it verified-sql-5070ti bash
+```
+
+Launch JupyterLab for notebooks (available at `http://127.0.0.1:8888`):
+
+```bash
+docker exec -it verified-sql-5070ti jupyter lab --ip=0.0.0.0 --port=8888 --no-browser
+```
+
+For Unsloth reference notebooks (isolated image so primary training stays free of custom-kernel/dependency confounds, available at `http://127.0.0.1:8889`):
+
+```bash
+docker build -f Dockerfile.unsloth -t verified-sql:5070ti-unsloth .
+docker compose --profile unsloth up -d unsloth
+docker exec -it verified-sql-5070ti-unsloth jupyter lab --ip=0.0.0.0 --port=8888 --no-browser
 ```
 
 Stop and remove the container when finished (checkpoints and cached models persist on host bind mounts):

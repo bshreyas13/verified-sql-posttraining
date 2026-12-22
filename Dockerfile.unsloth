@@ -1,0 +1,18 @@
+# Optional companion image for running Unsloth reference notebooks in isolation
+# without modifying the primary verified-sql:5070ti training environment.
+ARG BASE_IMAGE=verified-sql:5070ti
+FROM ${BASE_IMAGE}
+
+# Keep CUDA PyTorch, TRL, Transformers, and PEFT pinned to the base image;
+# allow Unsloth to install its required datasets (<5), xformers, torchao, and unsloth_zoo.
+RUN set -e; \
+    python -c "import importlib.metadata as m; pkgs = ('torch', 'torchvision', 'torchaudio', 'trl', 'transformers', 'peft', 'huggingface_hub'); lines = [f'{p}=={m.version(p)}' for p in pkgs]; open('/tmp/unsloth-constraint.txt', 'w').write('\n'.join(lines) + '\n'); print('Pinned constraints:\n' + '\n'.join(lines))"; \
+    python -m pip install --no-cache-dir -c /tmp/unsloth-constraint.txt \
+        unsloth \
+        transformers-cfg; \
+    rm -f /tmp/unsloth-constraint.txt; \
+    python -m ipykernel install --sys-prefix --name verified-sql-unsloth --display-name "Python (verified-sql-unsloth)"; \
+    python -m pip check; \
+    python -c "import torch; assert torch.version.cuda is not None, 'CPU torch installed!'; print('Verified unsloth build torch:', torch.__version__, 'CUDA:', torch.version.cuda)"
+
+CMD ["bash"]

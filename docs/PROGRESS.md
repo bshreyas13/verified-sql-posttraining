@@ -55,6 +55,7 @@ Mapped to Section 11 of the research plan.
 - [ ] Generate controlled SFT (`300–500`), RL prompt pool (`150–250`, default shared 120 sequence), validation (`80–120`), and final test (`150–250`) tasks with disjoint perturbation seeds (1 base + 2 train variants; ≥5 independent test variants).
 - [ ] Run mutation audit on verified gold SQL; measure fraction passing `R1` and failing `R2`; inspect 15–25 discrepant examples.
 - [ ] Implement `src/verified_sql/evaluation/evaluate.py` and run frozen baseline `E0` (plus validation oracle best-of-4 diagnostic).
+- [ ] Add interactive natural-language DB query CLI `scripts/query_db.py` (`--db`, `--question`, optional `--evidence`, optional `--adapter` to query any SQLite DB using `E0` or trained `E1`/`E2`/`E3` checkpoints through the read-only verifier).
 - [ ] Implement `src/verified_sql/training/preflight.py` and run longest-context pilot SFT to measure peak VRAM and throughput.
 - [ ] *Optional personal exercise (Section 8B):* manual `LoRALinear` demo in `notebooks/`.
 
@@ -118,8 +119,9 @@ Do not fill metrics until measured on locked evaluation runs.
 - **Host:** Windows driver `610.88` (CUDA UMD `13.3`), WSL 2 Ubuntu `24.04` (`6.6.87.2-microsoft-standard-WSL2`), `31 GiB` RAM
 - **Docker:** Docker Engine `29.1.3`, Docker Compose `v5.0.0`, `nvidia-container-runtime`
 - **Base image digest:** `docker.io/pytorch/pytorch:2.7.0-cuda12.8-cudnn9-runtime@sha256:7db0e1bf4b1ac274ea09cf6358ab516f8a5c7d3d0e02311bed445f7e236a5d80`
-- **Built image:** `verified-sql:5070ti` (`sha256:40203c444e57f37997ce83595f26549b3ace285601347a0755386b6ed1353007`)
-- **Key locked packages (`requirements.lock`):** `torch==2.7.0+cu128`, `trl==0.26.1`, `transformers==4.57.6`, `peft==0.18.1`, `accelerate==1.16.0`, `datasets==5.0.1`, `sqlglot==30.41.0`, `pytest==9.2.0`
+- **Built image:** `verified-sql:5070ti` (`sha256:3a9e941b89d0fd543635ee40f670e97e7d482ff21a4162104c48dac0643f9ca3`)
+- **Optional Unsloth companion image:** `verified-sql:5070ti-unsloth` (`sha256:602e58945ede1cd1a61bd2f44cbfab718aebb184632674af9542c289a80bebc9`, `Dockerfile.unsloth`)
+- **Key locked packages (`requirements.lock`):** `torch==2.7.0+cu128`, `trl==0.26.1`, `transformers==4.57.6`, `peft==0.18.1`, `accelerate==1.16.0`, `datasets==5.0.1`, `bitsandbytes==0.51.0`, `jupyterlab==4.7.0`, `sqlglot==30.41.0`, `pytest==9.2.0`
 
 ### Pinned Model & Datasets
 - **Model:** `Qwen/Qwen2.5-Coder-1.5B-Instruct@2e1fd397ee46e1388853d2af2c993145b0f1098a` (cached in `~/ml-cache/huggingface`)

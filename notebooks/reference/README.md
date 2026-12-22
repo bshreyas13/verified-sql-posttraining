@@ -4,7 +4,17 @@ Curated upstream notebooks from **Unsloth** and **Hugging Face** (`trl`, `cookbo
 
 Full upstream commit SHAs and URLs are recorded in [MANIFEST.json](MANIFEST.json).
 
-> **Stack compatibility note:** The project container (`verified-sql:5070ti`) intentionally pins `torch==2.7.0+cu128`, `trl==0.26.1`, `transformers==4.57.6`, and `peft==0.18.1` using **BF16 LoRA + SDPA + in-process generation** (no `unsloth`, `bitsandbytes`, `vllm`, or `jupyter` installed by default). Treat these notebooks as API/design references unless you run them in Colab or install optional packages in a separate environment. Production training scripts in `src/verified_sql/training/` follow [configs/](../../configs/).
+> **Running notebooks in Docker:**
+> - **HF / TRL / PEFT / QLoRA / Text-to-SQL notebooks:** Supported directly in the primary `verified-sql:5070ti` image (`jupyterlab`, `ipykernel`, `ipywidgets`, `bitsandbytes==0.51.0` verified 4-bit NF4 on `sm_120`, `scipy`, `sqlalchemy`, `smolagents`, `math-verify`, `sentencepiece`, `protobuf`, `einops`, `jmespath`, `dataclass-csv`). Launch JupyterLab at `http://127.0.0.1:8888`:
+>   ```bash
+>   docker exec -it verified-sql-5070ti jupyter lab --ip=0.0.0.0 --port=8888 --no-browser
+>   ```
+> - **Unsloth notebooks:** Supported in the isolated companion image `verified-sql:5070ti-unsloth` ([Dockerfile.unsloth](../../Dockerfile.unsloth), `unsloth==2026.12.14`, `transformers-cfg==0.2.7`, `datasets==4.8.5`) so primary training stays free of custom-kernel/dependency confounds. Launch via Compose profile `unsloth` at `http://127.0.0.1:8889`:
+>   ```bash
+>   docker compose --profile unsloth up -d unsloth
+>   docker exec -it verified-sql-5070ti-unsloth jupyter lab --ip=0.0.0.0 --port=8888 --no-browser
+>   ```
+> - **Deliberately excluded:** `vllm` and `flash-attn` (not required for the single-GPU in-process training setup) and `trackio` (conflicts with `huggingface_hub<1` required by `transformers==4.57.6`). Note that on Blackwell (`sm_120`), Unsloth logs an informational warning about `xformers 0.0.30` FA3 dispatch and falls back cleanly. Production training scripts in `src/verified_sql/training/` follow [configs/](../../configs/).
 
 ---
 

@@ -23,6 +23,7 @@ RUN set -e; \
     python -m pip install --no-cache-dir -c /tmp/torch-constraint.txt \
         "trl==0.26.1" \
         "transformers>=4.56,<5" \
+        "huggingface_hub<1" \
         "peft>=0.17,<0.19" \
         accelerate \
         datasets \
@@ -30,9 +31,23 @@ RUN set -e; \
         pytest \
         pyyaml \
         pandas \
-        matplotlib; \
+        matplotlib \
+        jupyterlab \
+        ipykernel \
+        ipywidgets \
+        bitsandbytes \
+        scipy \
+        sqlalchemy \
+        smolagents \
+        math-verify \
+        sentencepiece \
+        protobuf \
+        einops \
+        jmespath \
+        dataclass-csv; \
     rm -f /tmp/torch-constraint.txt; \
+    python -m ipykernel install --sys-prefix --name verified-sql-5070ti --display-name "Python (verified-sql-5070ti)"; \
     python -m pip check; \
-    python -c "import torch; assert torch.version.cuda is not None, 'CPU torch installed!'; print('Verified build torch:', torch.__version__, 'CUDA:', torch.version.cuda)"
+    python -c "import torch, bitsandbytes, jupyterlab; assert torch.version.cuda is not None, 'CPU torch installed!'; print('Verified build torch:', torch.__version__, 'CUDA:', torch.version.cuda, 'bnb:', bitsandbytes.__version__, 'jupyterlab:', jupyterlab.__version__)"
 
 CMD ["bash"]

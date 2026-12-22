@@ -18,6 +18,41 @@ services:
       PYTHONPATH: /work/src
       TOKENIZERS_PARALLELISM: "false"
       PYTHONUNBUFFERED: "1"
+    ports:
+      - "127.0.0.1:8888:8888"
+    volumes:
+      - .:/work
+      - ${ML_CACHE_DIR:-$HOME/ml-cache}:/cache
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  unsloth:
+    profiles: ["unsloth"]
+    build:
+      context: .
+      dockerfile: Dockerfile.unsloth
+    image: verified-sql:5070ti-unsloth
+    container_name: verified-sql-5070ti-unsloth
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    shm_size: "2gb"
+    working_dir: /work
+    stdin_open: true
+    tty: true
+    restart: "no"
+    command: ["sleep", "infinity"]
+    environment:
+      HF_HOME: /cache/huggingface
+      MPLCONFIGDIR: /tmp/matplotlib
+      PYTHONPATH: /work/src
+      TOKENIZERS_PARALLELISM: "false"
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "127.0.0.1:8889:8888"
     volumes:
       - .:/work
       - ${ML_CACHE_DIR:-$HOME/ml-cache}:/cache
