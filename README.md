@@ -1,7 +1,153 @@
 # Verifier-Aware Post-Training for Reliable Analytical SQL
 
-A two-week research-engineering and learning project investigating whether a more discriminating, multi-instance executable reward improves out-of-distribution semantic reliability when post-training a small open-weight language model (`Qwen/Qwen2.5-Coder-1.5B-Instruct`) with SFT and GRPO on a single RTX 5070 Ti (16 GB). **Status:** proposed study; no experimental results yet.
+A two-week research-engineering and learning project investigating whether a more discriminating, multi-instance executable reward improves out-of-distribution semantic reliability when post-training a small open-weight language model (`Qwen/Qwen2.5-Coder-1.5B-Instruct`) with SFT and GRPO on a single RTX 5070 Ti (16 GB).
 
-## Plan
+**Status:** Environment ready; proposed study with no experimental results yet.
 
-- Full research and learning plan: [Verified_SQL_Post_Training_Research_and_Learning_Plan.md](docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md)
+## Research Plan
+
+- Full plan, hypotheses, splits, training configs, and Day 1–10 schedule: [docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md](docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md)
+
+### Research Questions
+
+- **RQ1 (Adaptation):** Does SFT improve valid SQL generation and execution accuracy over a frozen instruction-tuned model?
+- **RQ2 (Post-training):** Given the same SFT checkpoint, does RLVR improve out-of-distribution semantic reliability over additional SFT?
+- **RQ3 (Reward validity, primary):** Does a multi-instance suite reward (`R2`) reduce accidental correctness compared to a single-instance execution reward (`R1`) under a matched training setup?
+- **RQ4 (Cost):** How much extra verifier compute, GPU time, and training-sample complexity are required?
+
+## Verified Environment
+
+Validated on this workstation (`2026-12-22`):
+
+| Component | Value |
+|---|---|
+| GPU | NVIDIA GeForce RTX 5070 Ti (`15.92 GiB` / `16303 MiB`), compute capability `12.0` (`sm_120`), BF16 supported |
+| Host driver | NVIDIA driver `610.88` (CUDA UMD `13.3`) |
+| WSL 2 | Ubuntu `24.04` (kernel `6.6.87.2-microsoft-standard-WSL2`), `31 GiB` host RAM |
+| Docker | Docker Engine `29.1.3`, Docker Compose `v5.0.0`, `nvidia-container-runtime` |
+| Base image | `docker.io/pytorch/pytorch:2.7.0-cuda12.8-cudnn9-runtime@sha256:7db0e1bf4b1ac274ea09cf6358ab516f8a5c7d3d0e02311bed445f7e236a5d80` |
+| Built image | `verified-sql:5070ti` (`sha256:40203c444e57f37997ce83595f26549b3ace285601347a0755386b6ed1353007`) |
+| Dev container | `verified-sql-5070ti` (non-root UID/GID `1000:1000`, `shm_size: 2gb`) |
+
+Key locked versions (full freeze in [requirements.lock](requirements.lock)):
+
+- `torch==2.7.0+cu128` (`CUDA 12.8`), `torchvision==0.22.0+cu128`, `torchaudio==2.7.0+cu128`
+- `trl==0.26.1` (`SFTConfig`, `GRPOConfig` verified)
+- `transformers==4.57.6`, `peft==0.18.1`, `accelerate==1.16.0`, `datasets==5.0.1`
+- `sqlglot==30.41.0`, `pytest==9.2.0`, `pyyaml==6.0.2`, `pandas==3.1.2`, `matplotlib==3.11.2`
+
+## Getting Started
+
+Run all commands from the **WSL 2 Ubuntu-24.04 shell** under the native Linux filesystem (do not run from `/mnt/c` or OneDrive).
+
+### 1. Prerequisites & Cache Setup
+
+Verify GPU visibility from WSL and create the persistent host Hugging Face cache directory (so it is owned by your user rather than `root`):
+
+```bash
+nvidia-smi --query-gpu=name,driver_version,memory.used,memory.total,compute_cap --format=csv
+mkdir -p ~/ml-cache/huggingface
+```
+
+### 2. Build the Docker Image
+
+```bash
+cd /home/bshreyas/projects/fine-tuning-experiements/verified-sql-posttraining
+docker build -t verified-sql:5070ti .
+```
+
+The `Dockerfile` pins `torch`, `torchvision`, and `torchaudio` to the base image's CUDA builds via a pip constraint file so dependency resolution cannot accidentally replace CUDA PyTorch with a CPU wheel, and verifies `pip check` passes.
+
+> **Note:** On another user/machine where your UID/GID is not `1000:1000`, pass `--build-arg USER_ID=$(id -u) --build-arg GROUP_ID=$(id -g)` when building and export `LOCAL_UID=$(id -u) LOCAL_GID=$(id -g)` before running `docker compose up -d`.
+
+### 3. Start the Dev Container
+
+```bash
+docker compose up -d
+docker ps --filter name=verified-sql-5070ti
+```
+
+Open an interactive shell inside the container:
+
+```bash
+docker exec -it verified-sql-5070ti bash
+```
+
+Stop and remove the container when finished (checkpoints and cached models persist on host bind mounts):
+
+```bash
+docker compose down
+```
+
+### 4. Run the GPU & Stack Smoke Test
+
+Inside the running container:
+
+```bash
+docker exec verified-sql-5070ti python scripts/gpu_smoke.py
+```
+
+This checks CUDA availability, `compute_capability == (12, 0)`, `sm_120` in `torch.cuda.get_arch_list()`, BF16 support, a real BF16 forward/backward pass with finite loss and gradients, key package imports (including `SFTConfig` and `GRPOConfig`), and write access to `/cache/huggingface`.
+
+### 5. Ephemeral / Offline Run Pattern
+
+Once models and datasets are cached in `~/ml-cache/huggingface`, run isolated training or verifier jobs with `--network none`:
+
+```bash
+docker run --rm --gpus all --shm-size=2g --network none \
+  --user "$(id -u):$(id -g)" \
+  -v "$PWD:/work" -v "$HOME/ml-cache:/cache" \
+  verified-sql:5070ti python scripts/gpu_smoke.py
+```
+
+Do not mount SSH keys, the Docker socket, or unrelated host directories during verifier execution.
+
+## VRAM Hygiene & GPU Monitoring
+
+Windows desktop processes share the 16 GB RTX 5070 Ti (idle desktop usage was ~3.8 GiB during setup). Before starting SFT or GRPO runs, close unnecessary GPU-accelerated desktop apps so whole-device peak usage stays under ~13–14 GiB.
+
+To sample GPU telemetry in a separate WSL terminal during a run:
+
+```bash
+mkdir -p artifacts/monitor
+nvidia-smi --query-gpu=timestamp,name,memory.used,memory.total,utilization.gpu,power.draw,temperature.gpu \
+  --format=csv -l 5 > artifacts/monitor/gpu.csv
+```
+
+## Updating `requirements.lock`
+
+If dependencies change after rebuilding the image, re-export the lockfile from the container:
+
+```bash
+docker exec verified-sql-5070ti python -m pip freeze > requirements.lock
+```
+
+## Repository Structure
+
+```text
+verified-sql-posttraining/
+├── .dockerignore
+├── .gitignore
+├── Dockerfile
+├── README.md
+├── compose.yaml
+├── pyproject.toml
+├── requirements.lock
+├── docs/
+│   └── Verified_SQL_Post_Training_Research_and_Learning_Plan.md
+├── scripts/
+│   └── gpu_smoke.py
+└── src/
+    └── verified_sql/
+        └── __init__.py
+```
+
+## Next Steps (Day 1–10 Plan)
+
+See Section 11 of [docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md](docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md):
+
+1. Pin the `Qwen/Qwen2.5-Coder-1.5B-Instruct` revision, fetch the compatible BIRD subset, and freeze split IDs.
+2. Build and test the deterministic read-only SQLite verifier (`parser`, `executor`, `compare`) and counterexample regression tests.
+3. Generate controlled relational schema families and fixtures, run the mutation audit, and evaluate the frozen baseline (`E0`).
+4. Run `E1` (SFT), sparse-reward diagnostics, `E1b` (continued SFT control), and paired `E2`/`E3` (GRPO with `R1` vs `R2` rewards).
+5. Evaluate all checkpoints on locked Test A (BIRD) and Test B (controlled suite) and generate plots and report.
