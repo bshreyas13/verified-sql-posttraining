@@ -28,9 +28,14 @@ def test_load_all_yaml_configs(tmp_path: Path) -> None:
     assert model_cfg["model_id"] == "Qwen/Qwen2.5-Coder-1.5B-Instruct"
     assert len(model_cfg["revision"]) == 40
     assert bird_cfg["prompt_cap_tokens"] == 1280
+    assert sft_cfg["bf16"] is True
+    assert grpo_cfg["bf16"] is True
 
-    trl_sft = build_trl_sft_config(sft_cfg, tmp_path / "sft")
-    trl_grpo = build_trl_grpo_config(grpo_cfg, tmp_path / "grpo")
+    import torch
+
+    cuda_bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+    trl_sft = build_trl_sft_config(sft_cfg, tmp_path / "sft", bf16=cuda_bf16)
+    trl_grpo = build_trl_grpo_config(grpo_cfg, tmp_path / "grpo", bf16=cuda_bf16)
     assert trl_sft.max_length == 1536
     assert trl_sft.completion_only_loss is True
     assert trl_grpo.num_generations == 4

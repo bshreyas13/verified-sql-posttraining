@@ -2,7 +2,7 @@
 
 A two-week research-engineering and learning project investigating whether a more discriminating, multi-instance executable reward improves out-of-distribution semantic reliability when post-training a small open-weight language model (`Qwen/Qwen2.5-Coder-1.5B-Instruct`) with SFT and GRPO on a single RTX 5070 Ti (16 GB).
 
-**Status:** Day 1 setup complete (Docker + GPU verified, model cached/pinned, BIRD splits frozen); no training results yet.
+**Status:** Day 2 complete (Docker + GPU verified, model cached/pinned, BIRD splits frozen, deterministic read-only verifier + reward adapter + 55 regression tests passing); no training results yet.
 
 ## Research Plan
 
@@ -139,11 +139,34 @@ Filter drops:
 - Train: `1,276` prompt over cap, `7` gold timeout, `1` completion over cap (`5,317 / 6,601` kept)
 - Mini-Dev: `89` prompt over cap, `15` completion over cap (`396 / 500` kept)
 
-Run CPU unit tests anytime:
+Run CPU unit tests anytime (passes offline with no GPU):
 
 ```bash
 docker exec verified-sql-5070ti pytest -v
 ```
+
+## Day 2: Deterministic Read-Only SQLite Verifier
+
+Built defense-in-depth SQL verification (`src/verified_sql/verifier/`) and TRL-compatible reward adapter ([src/verified_sql/rewards.py](src/verified_sql/rewards.py)):
+
+- **Parser ([parser.py](src/verified_sql/verifier/parser.py)):** strict wrapper extraction (optional single SQL fence), single-statement SQLite AST validation via `sqlglot` (`SELECT`/`WITH`/set-ops only), rejects DDL/DML/PRAGMA/ATTACH and dangerous functions (`load_extension`, `fts3_tokenizer`).
+- **Executor ([executor.py](src/verified_sql/verifier/executor.py)):** isolated `"spawn"` subprocess (CUDA-safe for GRPO), read-only immutable URI (`mode=ro&immutable=1`), `PRAGMA query_only=ON`, strict `set_authorizer` whitelist, progress-handler timeout + parent kill/respawn recovery, and row-limit enforcement.
+- **Comparator ([compare.py](src/verified_sql/verifier/compare.py)):** ordered sequence or unordered multiset matching preserving duplicate multiplicity, strict `NULL` semantics, type-safe numeric tolerance (`int`/`float` equivalence, NaN rejected, tolerance bipartite matching on residual rows), and shape/column checks even on 0-row outputs.
+- **Evaluator & rewards ([evaluator.py](src/verified_sql/verifier/evaluator.py), [rewards.py](src/verified_sql/rewards.py)):** `GoldCache` with repeatability checks; `single` (`R1`), `suite` (`R2`, fail-fast optional), and `dense` (`R3`) modes; `make_grpo_reward_fn` supporting raw string and chat-message completions plus `RewardBatchStats` logging.
+
+Run the Section 4 motivating fleet counterexample demo:
+
+```bash
+docker exec verified-sql-5070ti python scripts/demo_motivating_example.py
+```
+
+Observed output (`DEMO_COUNTEREXAMPLE_OK`):
+
+| Candidate | Snap A | Snap B | R1 | R2 |
+|---|---|---|---:|---:|
+| Correct `LEFT JOIN` (gold) | Match | Match | `1.0` | `1.0` |
+| Wrong `INNER JOIN` | Match | Mismatch | `1.0` | `0.0` |
+| Wrong `COUNT(*)` on `LEFT JOIN` | Match | Mismatch | `1.0` | `0.0` |
 
 ## VRAM Hygiene & GPU Monitoring
 
@@ -189,17 +212,26 @@ verified-sql-posttraining/
 │   └── Verified_SQL_Post_Training_Research_and_Learning_Plan.md
 ├── scripts/
 │   ├── cache_model.py
+│   ├── demo_motivating_example.py
 │   └── gpu_smoke.py
 ├── src/
 │   └── verified_sql/
 │       ├── __init__.py
 │       ├── config.py
 │       ├── prompts.py
-│       └── data/
+│       ├── rewards.py
+│       ├── data/
+│       │   ├── __init__.py
+│       │   └── prepare_bird.py
+│       └── verifier/
 │           ├── __init__.py
-│           └── prepare_bird.py
+│           ├── compare.py
+│           ├── evaluator.py
+│           ├── executor.py
+│           └── parser.py
 └── tests/
-    └── test_config_and_prompts.py
+    ├── test_config_and_prompts.py
+    └── test_verifier.py
 ```
 
 ## Next Steps (Day 1–10 Plan)
@@ -207,7 +239,7 @@ verified-sql-posttraining/
 See Section 11 of [docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md](docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md):
 
 1. **(Done)** Pin `Qwen/Qwen2.5-Coder-1.5B-Instruct`, fetch the compatible BIRD subset, and freeze split IDs.
-2. **(Next — Day 2)** Build and test the deterministic read-only SQLite verifier (`parser`, `executor`, `compare`) and counterexample regression tests.
-3. Generate controlled relational schema families and fixtures, run the mutation audit, and evaluate the frozen baseline (`E0`).
+2. **(Done)** Build and test the deterministic read-only SQLite verifier (`parser`, `executor`, `compare`), reward adapter, and counterexample regression tests.
+3. **(Next — Day 3)** Generate controlled relational schema families and fixtures, run the mutation audit, and evaluate the frozen baseline (`E0`).
 4. Run `E1` (SFT), sparse-reward diagnostics, `E1b` (continued SFT control), and paired `E2`/`E3` (GRPO with `R1` vs `R2` rewards).
 5. Evaluate all checkpoints on locked Test A (BIRD) and Test B (controlled suite) and generate plots and report.
