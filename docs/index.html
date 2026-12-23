@@ -548,8 +548,8 @@
   <main class="wrap">
     <header class="hero" id="overview">
       <div class="badge-row">
-        <span class="pill pill-done">Day 4 Complete (Day 4/10)</span>
-        <span class="pill pill-next">Next: Day 5 — E0 vs E1 Validation &amp; Sparse-Reward Gate</span>
+        <span class="pill pill-done">Day 5 Complete (Day 5/10)</span>
+        <span class="pill pill-next">Next: Day 6 — GRPO Implementation &amp; Paired Pilots</span>
         <span class="pill">Qwen2.5-Coder-1.5B-Instruct · BF16 LoRA</span>
         <span class="pill">1× RTX 5070 Ti (16 GB) · Local</span>
       </div>
@@ -563,13 +563,13 @@
       <div class="hero-stats">
         <div class="kpi">
           <div class="kpi-label">Sprint Progress</div>
-          <div class="kpi-val">4 / 10 Days</div>
+          <div class="kpi-val">5 / 10 Days</div>
           <div class="kpi-sub">63/63 tests passing (GPU + offline CPU)</div>
-          <div class="progress-bar"><div class="progress-fill" style="width: 40%"></div></div>
+          <div class="progress-bar"><div class="progress-fill" style="width: 50%"></div></div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Measured GPU Budget</div>
-          <div class="kpi-val">0.18 / 19.5 h</div>
+          <div class="kpi-val">0.36 / 19.5 h</div>
           <div class="kpi-sub">Hard cap: 30.0 GPU-h sequential</div>
           <div class="progress-bar"><div class="progress-fill" style="width: 2.0%"></div></div>
         </div>
@@ -662,7 +662,7 @@
           <span class="eyebrow">10-Day Engineering Roadmap</span>
           <h2>Live Milestone Status</h2>
         </div>
-        <span class="muted">Commit <code>2e78252</code> · Updated 2026-12-23 19:02 UTC</span>
+        <span class="muted">Commit <code>3ced54b</code> · Updated 2026-12-23 20:53 UTC</span>
       </div>
       <div class="timeline">
         
@@ -702,19 +702,19 @@
               <p>1-epoch BF16 LoRA SFT (1,560 ex, 5m 38s, loss 0.264→0.120, 6.39 GiB VRAM, bit-exact reload)</p>
             </div>
             
-            <div class="day-card status-next">
+            <div class="day-card status-done">
               <div class="day-top">
                 <span class="day-num">Day 5</span>
-                <span class="pill pill-next">NEXT</span>
+                <span class="pill pill-done">DONE</span>
               </div>
               <h4>E0 vs E1 Val &amp; Sparse Gate</h4>
-              <p>Score E1 on bird_val + controlled_val; verify ≥10% mixed groups on R1 &amp; R2 before RL</p>
+              <p>E1 BIRD val +11.0pp (41.5%), Ctrl R2 +68.8pp (69.8%); gate PASSED (31.2% R1 / 30.2% R2 mixed groups)</p>
             </div>
             
-            <div class="day-card status-pending">
+            <div class="day-card status-next">
               <div class="day-top">
                 <span class="day-num">Day 6</span>
-                <span class="pill pill-pending">PENDING</span>
+                <span class="pill pill-next">NEXT</span>
               </div>
               <h4>GRPO Trainer &amp; Paired Pilots</h4>
               <p>TRL GRPO (DAPO, G=4, β=0), 5–10 step pilots on R1 &amp; R2, lock shared RL step budget</p>
@@ -1042,6 +1042,51 @@ GROUP BY s.store_id;</pre>
         </section>
         
 
+    
+        <section class="section" id="day5-gate">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Day 5 Measured Validation &amp; RL Readiness</span>
+              <h2>E0 vs E1 Validation &amp; Sparse-Reward Gate</h2>
+            </div>
+            <span class="pill pill-done">Sparse-Reward Gate PASSED (≥10% on both R1 &amp; R2)</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">BIRD Val Gain (RQ1)</div>
+              <div class="kpi-val">30.5% → 41.5%</div>
+              <div class="kpi-sub">+11.0 pp on held-out BIRD DBs (N=200)</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Controlled Val R2 Gain</div>
+              <div class="kpi-val">1.0% → 69.8%</div>
+              <div class="kpi-sub">Seen: 86.1% (62/72) · Unseen: 20.8% (5/24)</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Mixed Groups (R1 / R2)</div>
+              <div class="kpi-val">31.2% / 30.2%</div>
+              <div class="kpi-sub">3× above 10% GRPO gate (30/96 &amp; 29/96)</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">R1 FP Rollouts Caught by R2</div>
+              <div class="kpi-val">25 / 283 (8.8%)</div>
+              <div class="kpi-sub">Unseen templates: 15/33 (45.5%) FP!</div>
+            </div>
+          </div>
+          <div class="chart-frame">
+            <img src="assets/plots/day5_e0_vs_e1_val.png" alt="Day 5 E0 vs E1 Validation and Sparse-Reward Gate" class="chart-img" />
+          </div>
+          <div class="explainer">
+            <h4>How to Read the Day 5 Validation &amp; Sparse-Reward Gate Plot</h4>
+            <ul>
+              <li><strong>Left — E0 vs E1 Execution Accuracy:</strong> 1-epoch BF16 LoRA SFT (<code>E1</code>) delivered a <strong>+11.0 pp</strong> jump on real held-out BIRD databases (<code>30.5% → 41.5%</code>) and a <strong>+68.8 pp</strong> jump on Controlled Suite <code>R2</code> (<code>1.0% → 69.8%</code>). Crucially, <code>E1</code> still leaves clear headroom on hard multi-table grain traps (<code>join_grain_sum</code>: <code>33.3%</code> R1 vs <code>0.0%</code> R2 greedy) and unseen templates (<code>20.8%</code> R2, <code>37.5%</code> accidental-match rate).</li>
+              <li><strong>Right — E1 Sparse-Reward Gate (G=4 rollouts per prompt, 384 completions):</strong> GRPO requires <strong>Mixed (Amber)</strong> groups — prompts where 4 sampled rollouts include both passes and failures — so group-normalized advantages are nonzero. <code>E1</code> clears the <code>≥10%</code> gate by <strong>3×</strong> overall (<code>31.2%</code> R1 / <code>30.2%</code> R2) and even on seen templates alone (<code>25.0%</code> R1 / <code>30.6%</code> R2).</li>
+              <li><strong>Why R2 Has More Mixed Groups on Seen Templates (22 vs 18):</strong> On 4 prompts where all 4 rollouts accidentally passed <code>R1</code>, <code>R2</code> exposed flawed rollouts and turned zero-gradient groups into informative mixed groups. Meanwhile on <code>join_grain_sum</code>, <code>E1</code>'s best-of-4 <code>R2</code> jumps from <code>0.0%</code> (greedy) to <code>77.8%</code> (7/9) — confirming correct SQL already exists inside <code>E1</code>'s sampling distribution for Day 6–8 GRPO to amplify.</li>
+            </ul>
+          </div>
+        </section>
+        
+
     <section class="section" id="matrix">
       <div class="section-head">
         <div>
@@ -1088,12 +1133,12 @@ GROUP BY s.store_id;</pre>
             </tr>
             <tr>
               <td><strong>E1</strong> (1-epoch LoRA SFT)</td>
-              <td><span class="pill pill-next">Day 5 Next</span></td>
-              <td class="num">—</td>
-              <td class="num">—</td>
-              <td class="num">—</td>
-              <td class="num">—</td>
-              <td class="num">—</td>
+              <td><span class="pill pill-done">Measured</span></td>
+              <td class="num">41.5% (83/200)</td>
+              <td class="num">76.0% (73/96)</td>
+              <td class="num">69.8% (67/96)</td>
+              <td class="num">8.2% (6/73)</td>
+              <td class="num">31.2% / 30.2% (N=96)</td>
             </tr>
           </tbody>
         </table>

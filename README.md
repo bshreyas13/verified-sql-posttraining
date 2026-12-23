@@ -4,7 +4,7 @@
 
 A two-week research-engineering and learning project investigating whether a more discriminating, multi-instance executable reward improves out-of-distribution semantic reliability when post-training a small open-weight language model (`Qwen/Qwen2.5-Coder-1.5B-Instruct`) with SFT and GRPO on a single RTX 5070 Ti (16 GB).
 
-**Status:** Day 4 complete (Docker + GPU verified, BIRD 2026 & controlled 3,180-DB splits frozen, read-only verifier + 51.3% R1-FP mutation audit, `E0` validation baseline, Rich NL-to-SQL CLI, `E1` 1-epoch BF16 LoRA SFT trained & reload-verified, **63/63 tests** passing). Next: Day 5 (`E0` vs `E1` validation & sparse-reward gate).
+**Status:** Day 5 complete (`E1` SFT validated: `+11.0 pp` on BIRD val `30.5% → 41.5%`, `+68.8 pp` on Controlled Suite `R2` `1.0% → 69.8%`; Sparse-Reward Gate **PASSED** at `31.2%` `R1` / `30.2%` `R2` mixed groups, **63/63 tests** passing). Next: Day 6 (GRPO implementation & paired `R1`/`R2` pilots).
 
 ## Research Plan & Progress
 

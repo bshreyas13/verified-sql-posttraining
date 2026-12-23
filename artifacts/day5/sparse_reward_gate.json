@@ -1,0 +1,85 @@
+{
+  "gate_threshold_mixed_fraction": 0.1,
+  "gate_passed_r1": true,
+  "gate_passed_r2": true,
+  "gate_passed_both": true,
+  "by_axis": {
+    "overall": {
+      "n_prompts": 96,
+      "oracle_k": 4,
+      "r1": {
+        "all_pass": 53,
+        "mixed": 30,
+        "all_fail": 13,
+        "mixed_fraction": 0.3125,
+        "best_of_k_acc": 0.8645833333333334
+      },
+      "r2": {
+        "all_pass": 48,
+        "mixed": 29,
+        "all_fail": 19,
+        "mixed_fraction": 0.3020833333333333,
+        "best_of_k_acc": 0.8020833333333334
+      },
+      "completions": {
+        "total": 384,
+        "r1_pass": 283,
+        "r1_fp_exposed_by_r2": 25,
+        "r1_fp_rate": 0.08833922261484099
+      }
+    },
+    "seen_schema_seen_template": {
+      "n_prompts": 72,
+      "oracle_k": 4,
+      "r1": {
+        "all_pass": 51,
+        "mixed": 18,
+        "all_fail": 3,
+        "mixed_fraction": 0.25,
+        "best_of_k_acc": 0.9583333333333334
+      },
+      "r2": {
+        "all_pass": 47,
+        "mixed": 22,
+        "all_fail": 3,
+        "mixed_fraction": 0.3055555555555556,
+        "best_of_k_acc": 0.9583333333333334
+      },
+      "completions": {
+        "total": 288,
+        "r1_pass": 250,
+        "r1_fp_exposed_by_r2": 10,
+        "r1_fp_rate": 0.04
+      }
+    },
+    "seen_schema_unseen_template": {
+      "n_prompts": 24,
+      "oracle_k": 4,
+      "r1": {
+        "all_pass": 2,
+        "mixed": 12,
+        "all_fail": 10,
+        "mixed_fraction": 0.5,
+        "best_of_k_acc": 0.5833333333333334
+      },
+      "r2": {
+        "all_pass": 1,
+        "mixed": 7,
+        "all_fail": 16,
+        "mixed_fraction": 0.2916666666666667,
+        "best_of_k_acc": 0.3333333333333333
+      },
+      "completions": {
+        "total": 96,
+        "r1_pass": 33,
+        "r1_fp_exposed_by_r2": 15,
+        "r1_fp_rate": 0.45454545454545453
+      }
+    }
+  },
+  "e0_vs_e1_deltas": {
+    "bird_val_200": 0.10999999999999999,
+    "controlled_val_r1": 0.7291666666666666,
+    "controlled_val_r2": 0.6875
+  }
+}

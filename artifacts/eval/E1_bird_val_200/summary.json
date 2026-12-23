@@ -1,0 +1,106 @@
+{
+  "run_name": "E1_bird_val_200",
+  "git_commit": "3ced54b",
+  "model_id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "model_revision": "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+  "adapter": "checkpoints/E1/final_adapter",
+  "oracle_k": 1,
+  "batch_size": 2,
+  "max_new_tokens": 256,
+  "seed": 42,
+  "datasets": {
+    "bird_val": {
+      "dataset": "data/processed/bird/bird_val.jsonl",
+      "num_tasks": 200,
+      "oracle_k": 1,
+      "is_multi_fixture": false,
+      "metrics": {
+        "single_exec_acc": 0.415,
+        "single_exec_count": 83,
+        "suite_exec_acc": 0.415,
+        "suite_exec_count": 83,
+        "accidental_match_task_count": 0,
+        "accidental_match_task_denom": 83,
+        "accidental_match_task_rate": 0.0,
+        "completion_parse_valid_rate": 0.995,
+        "completion_exec_valid_rate": 0.635,
+        "completion_r1_pass_count": 83,
+        "completion_r1_fp_exposed_by_r2": 0,
+        "completion_r1_fp_rate": 0.0
+      },
+      "reason_counts": {
+        "exec_error": 71,
+        "ok": 83,
+        "parse_error": 1,
+        "shape_mismatch": 27,
+        "timeout": 1,
+        "value_mismatch": 17
+      },
+      "by_schema_family": {
+        "movie": {
+          "n": 26,
+          "single_acc": 0.5,
+          "suite_acc": 0.5,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 13,
+          "accidental_match_rate": 0.0
+        },
+        "movies_4": {
+          "n": 112,
+          "single_acc": 0.44642857142857145,
+          "suite_acc": 0.44642857142857145,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 50,
+          "accidental_match_rate": 0.0
+        },
+        "talkingdata": {
+          "n": 42,
+          "single_acc": 0.42857142857142855,
+          "suite_acc": 0.42857142857142855,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 18,
+          "accidental_match_rate": 0.0
+        },
+        "world_development_indicators": {
+          "n": 20,
+          "single_acc": 0.1,
+          "suite_acc": 0.1,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 2,
+          "accidental_match_rate": 0.0
+        }
+      },
+      "by_template_family": {
+        "unknown": {
+          "n": 200,
+          "single_acc": 0.415,
+          "suite_acc": 0.415,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 83,
+          "accidental_match_rate": 0.0
+        }
+      },
+      "by_generalization_axis": {
+        "bird": {
+          "n": 200,
+          "single_acc": 0.415,
+          "suite_acc": 0.415,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 83,
+          "accidental_match_rate": 0.0
+        }
+      },
+      "compute": {
+        "elapsed_sec": 244.83,
+        "generation_sec": 225.66,
+        "verifier_sec": 18.27,
+        "total_new_tokens": 10765,
+        "gen_tokens_per_sec": 47.71,
+        "total_fixtures_checked": 199,
+        "peak_allocated_gib": 3.235,
+        "peak_reserved_gib": 3.268,
+        "nvidia_smi_used_mib": 12989
+      }
+    }
+  }
+}

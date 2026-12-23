@@ -1,13 +1,14 @@
 {
-  "generated_at_utc": "2026-12-23 19:02 UTC",
-  "git_commit": "2e78252",
-  "day_completed": 4,
-  "milestone_badge": "Day 4 Complete",
-  "next_milestone": "Next: Day 5 \u2014 E0 vs E1 Validation & Sparse-Reward Gate",
-  "gpu_hours_measured": 0.181,
+  "generated_at_utc": "2026-12-23 20:53 UTC",
+  "git_commit": "3ced54b",
+  "day_completed": 5,
+  "milestone_badge": "Day 5 Complete",
+  "next_milestone": "Next: Day 6 \u2014 GRPO Implementation & Paired Pilots",
+  "gpu_hours_measured": 0.362,
   "gpu_hours_nominal_budget": 19.5,
   "plots": [
-    "E1_sft_curves.png"
+    "E1_sft_curves.png",
+    "day5_e0_vs_e1_val.png"
   ],
   "bird_splits": {
     "bird_train_sft": {

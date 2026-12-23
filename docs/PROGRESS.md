@@ -1,9 +1,9 @@
 # Progress Tracker — Verified SQL Post-Training
 
 **Last updated:** 2026-12-23  
-**Current milestone:** Day 4 complete (`E1` LoRA SFT trained & verified) → **Next: Day 5** (`E0` vs `E1` validation comparison & sparse-reward gate)  
-**Repository:** `git@github.com:bshreyas13/verified-sql-posttraining.git` (private, `main`)  
-**Latest code commit before tracker:** `b3fc70c`  
+**Current milestone:** Day 5 complete (`E0` vs `E1` validation & sparse-reward gate PASSED) → **Next: Day 6** (GRPO implementation & paired `R1`/`R2` pilots)  
+**Repository:** `git@github.com:bshreyas13/verified-sql-posttraining.git` (public, `main`)  
+**Latest code commit before tracker:** `3ced54b`  
 **Research plan:** [Verified_SQL_Post_Training_Research_and_Learning_Plan.md](Verified_SQL_Post_Training_Research_and_Learning_Plan.md)
 
 ---
@@ -15,13 +15,13 @@ Target: **20.0 GPU-hours** nominal (Section 7.3); hard cap: **30.0 GPU-hours** s
 | Work package | Planned GPU-h | Actual GPU-h | Status |
 |---|---:|---:|---|
 | GPU/container smoke, micro-exercises, E1/E2/E3 pilots | 3.0 | `~0.1` (smoke + 1-step + 3-step SFT preflight) | In progress |
-| E0 baseline + validation oracle sampling | 1.5 | `~0.1` (`controlled_val` + oracle-4 + `bird_val` 200) | Done (val) |
+| E0/E1 validation + sparse-reward oracle sampling | 1.5 | `0.28` (`E0` + `E1` val + `E1` 96×4 gate) | Done (val) |
 | E1 SFT (`1,300–2,000` ex × 1 epoch) | 3.0 | `0.094` (`5m 38s`, `1,560` ex, `195` steps) | Done |
 | E1b continued SFT (`120` locked RL prompts + gold) | 1.0 | — | Pending |
 | E2 single-instance GRPO (`R1`, ~480 rollouts) | 4.0 | — | Pending |
 | E3 suite GRPO (`R2`, ~480 rollouts) | 4.0 | — | Pending |
 | Locked final evaluation (E0/E1/E1b/E2/E3) | 3.0 | — | Pending |
-| **Nominal reserved total** | **19.5** | **`~0.3`** | — |
+| **Nominal reserved total** | **19.5** | **`~0.47`** | — |
 | Contingency / optional replicate seed | ≤ 10.5 | — | Reserved |
 | **Hard constraint** | **30.0** | — | — |
 
@@ -64,13 +64,17 @@ Mapped to Section 11 of the research plan.
 - [x] Run `E1` LoRA SFT (1 epoch over `1,560` combined `1,200 BIRD + 360 controlled` examples = `195` optimizer steps, `815,259` tokens): finished in **`5m 38s` (`0.094` GPU-h)**, `1.73 s/step`, `2,411.6 tok/s`, peak `5.57 GiB` allocated / `6.39 GiB` reserved (`10.77 GiB` whole device).
 - [x] Verify reloadable `E1` adapter (`checkpoints/E1/final_adapter`, bit-exact `weight_diff = 0.0`, `max_logit_diff = 0.0`, `argmax_match = 1.0`), finite gradients (`0.31–0.73`), assistant-only loss masking (`1,176` masked / `54` loss-bearing / `1` EOS), smooth loss curve (`0.2644 → 0.1195`, `96.0%` final token accuracy; [E1_sft_curves.png](../artifacts/plots/E1_sft_curves.png), [manifest.json](../artifacts/train/E1/manifest.json)), and live Rich CLI check (`retail_val_0053` flipped from `E0` `ACCIDENTAL MATCH 1/5` to `E1` `PASS 5/5`).
 
-### Day 5 — E0/E1 Validation & Sparse-Reward Gate (`NEXT`)
-- [ ] Evaluate `E0` and `E1` on held-out validation splits.
-- [ ] Run sparse-reward diagnostic: sample 4 completions × 30–50 validation prompts from `E1`, score both `R1` and `R2` on identical completions, measure mixed-group fraction and `R1` false positives exposed by `R2`.
-- [ ] Confirm ≥~10% nonzero-variance groups under each reward (or document/adjust before full RL).
-- [ ] *Optional personal exercise (Section 8C):* REINFORCE demo in `notebooks/`.
+### Day 5 — E0/E1 Validation & Sparse-Reward Gate (`DONE` — optional notebook deferred)
+- [x] Evaluate `E1` on the exact same held-out validation splits as `E0`:
+  - `bird_val` (`200` tasks): **`30.5%` (`61/200`) → `41.5%` (`83/200`, `+11.0 pp`)** ([E1_bird_val_200/summary.json](../artifacts/eval/E1_bird_val_200/summary.json)).
+  - `controlled_val` (`96` tasks): `R1` **`3.1%` → `76.0%` (`73/96`, `+72.9 pp`)**, `R2` **`1.0%` → `69.8%` (`67/96`, `+68.8 pp`)**; accidental-match rate `8.2%` (`6/73`) overall — concentrated on `join_grain_sum` (`3/3 = 100%` FP, `0.0%` R2 greedy) and unseen templates (`3/8 = 37.5%` FP, `20.8%` R2 greedy) ([E1_controlled_val/summary.json](../artifacts/eval/E1_controlled_val/summary.json)).
+- [x] Run sparse-reward diagnostic on `E1` (`G=4` completions × all `96` `controlled_val` prompts = `384` completions, `T=0.8`, `top_p=0.95`, scored identically by both `R1` and `R2`):
+  - **Overall (`N=96`):** `R1` mixed = **`31.25%` (`30/96`)**, `R2` mixed = **`30.21%` (`29/96`)**; **`25 / 283` (`8.8%`)** of `R1`-passing rollouts exposed as false positives by `R2` (`15 / 33 = 45.5%` FP on unseen templates!).
+  - **Seen templates (`N=72`):** `R1` mixed = **`25.0%` (`18/72`)**, `R2` mixed = **`30.6%` (`22/72`)**; `join_grain_sum` best-of-4 `R2` jumped from `0.0%` (greedy) → `77.8%` (`7/9`).
+- [x] **Gate PASSED (3× above ≥10% threshold on both `R1` and `R2`)**; generated [sparse_reward_gate.json](../artifacts/day5/sparse_reward_gate.json), [day5_e0_vs_e1_val.png](../artifacts/plots/day5_e0_vs_e1_val.png), and refreshed GitHub Pages (`docs/index.html`).
+- [ ] *Optional personal exercise (Section 8C):* REINFORCE demo in `notebooks/` (deferred to run alongside Day 7–8 RL runs).
 
-### Day 6 — GRPO Implementation & Paired Pilots (`PENDING`)
+### Day 6 — GRPO Implementation & Paired Pilots (`NEXT`)
 - [ ] Implement `src/verified_sql/training/grpo.py` using shared `E1` copy, identical prompt order, DAPO loss, `G=4`, `beta=0`.
 - [ ] Run 5–10 optimizer-update pilots for **both** `R1` and `R2` from fresh `E1` copies; confirm grouping, reward metadata, max-length VRAM (<13–14 GiB whole device), resume behavior, and step times.
 - [ ] Recalibrate and lock shared RL step count (`60–120` updates) and prompt sequence before `E1b`/`E2`/`E3`.

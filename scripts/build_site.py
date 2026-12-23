@@ -123,6 +123,8 @@ def build_site() -> None:
     e1_manifest = _read_json(REPO_ROOT / "artifacts/train/E1/manifest.json")
     e1_cval = _read_json(REPO_ROOT / "artifacts/eval/E1_controlled_val/summary.json")
     e1_bval = _read_json(REPO_ROOT / "artifacts/eval/E1_bird_val_200/summary.json")
+    e1_oracle = _read_json(REPO_ROOT / "artifacts/eval/E1_controlled_val_oracle4/summary.json")
+    day5_gate = _read_json(REPO_ROOT / "artifacts/day5/sparse_reward_gate.json")
     e1b_manifest = _read_json(REPO_ROOT / "artifacts/train/E1b/manifest.json")
     e2_manifest = _read_json(REPO_ROOT / "artifacts/train/E2/manifest.json")
     e3_manifest = _read_json(REPO_ROOT / "artifacts/train/E3/manifest.json")
@@ -145,7 +147,7 @@ def build_site() -> None:
 
     # Aggregate GPU hours spent so far from manifests/evals
     gpu_sec = 0.0
-    for obj in (e0_cval, e0_bval, e0_oracle, e1_cval, e1_bval):
+    for obj in (e0_cval, e0_bval, e0_oracle, e1_cval, e1_bval, e1_oracle):
         if obj:
             for ds in obj.get("datasets", {}).values():
                 gpu_sec += float(ds.get("compute", {}).get("elapsed_sec", 0.0))
@@ -205,17 +207,44 @@ def build_site() -> None:
     e1_bird_acc = (
         e1_bval["datasets"]["bird_val"]["metrics"]["single_exec_acc"] if e1_bval else None
     )
+    e1_bird_cnt = (
+        e1_bval["datasets"]["bird_val"]["metrics"]["single_exec_count"] if e1_bval else 0
+    )
+    e1_bird_n = e1_bval["datasets"]["bird_val"]["num_tasks"] if e1_bval else 0
     e1_c_r1 = (
         e1_cval["datasets"]["controlled_val"]["metrics"]["single_exec_acc"] if e1_cval else None
     )
+    e1_c_r1_cnt = (
+        e1_cval["datasets"]["controlled_val"]["metrics"]["single_exec_count"] if e1_cval else 0
+    )
     e1_c_r2 = (
         e1_cval["datasets"]["controlled_val"]["metrics"]["suite_exec_acc"] if e1_cval else None
+    )
+    e1_c_r2_cnt = (
+        e1_cval["datasets"]["controlled_val"]["metrics"]["suite_exec_count"] if e1_cval else 0
+    )
+    e1_c_n = e1_cval["datasets"]["controlled_val"]["num_tasks"] if e1_cval else 0
+    e1_c_fp = (
+        e1_cval["datasets"]["controlled_val"]["metrics"]["accidental_match_task_count"]
+        if e1_cval
+        else 0
     )
     e1_c_fp_rate = (
         e1_cval["datasets"]["controlled_val"]["metrics"]["accidental_match_task_rate"]
         if e1_cval
         else None
     )
+    e1_o_r1_mixed = (
+        e1_oracle["datasets"]["controlled_val"]["group_variance_diagnostic"]["r1"]["mixed_fraction"]
+        if e1_oracle
+        else None
+    )
+    e1_o_r2_mixed = (
+        e1_oracle["datasets"]["controlled_val"]["group_variance_diagnostic"]["r2"]["mixed_fraction"]
+        if e1_oracle
+        else None
+    )
+    e1_o_n = e1_oracle["datasets"]["controlled_val"]["num_tasks"] if e1_oracle else 0
 
     audit_totals = audit.get("totals", {})
     audit_rates = audit.get("rates", {})
@@ -249,7 +278,7 @@ def build_site() -> None:
         (2, "Read-Only SQLite Verifier", "AST allowlist parser, spawn sandbox executor, multiset/ordered comparator, TRL rewards, 55 tests"),
         (3, "Controlled Suite, Audit & E0", "4 schemas (held-out transit), 3,180 DBs, 51.3% R1-FP mutation audit, E0 val, SFT preflight, Rich CLI"),
         (4, "LoRA SFT Run (E1)", "1-epoch BF16 LoRA SFT (1,560 ex, 5m 38s, loss 0.264→0.120, 6.39 GiB VRAM, bit-exact reload)"),
-        (5, "E0 vs E1 Val & Sparse Gate", "Score E1 on bird_val + controlled_val; verify ≥10% mixed groups on R1 & R2 before RL"),
+        (5, "E0 vs E1 Val & Sparse Gate", "E1 BIRD val +11.0pp (41.5%), Ctrl R2 +68.8pp (69.8%); gate PASSED (31.2% R1 / 30.2% R2 mixed groups)"),
         (6, "GRPO Trainer & Paired Pilots", "TRL GRPO (DAPO, G=4, β=0), 5–10 step pilots on R1 & R2, lock shared RL step budget"),
         (7, "Continued SFT (E1b) & E2 (R1)", "E1b gold control on locked 120 RL prompts + E2 single-instance GRPO from fresh E1 copy"),
         (8, "Suite-Reward GRPO (E3 / R2)", "E3 multi-instance GRPO from identical fresh E1 copy, matched optimizer & prompt order"),
@@ -329,6 +358,66 @@ def build_site() -> None:
               <li><strong>Center — Mean Completion Token Accuracy:</strong> Teacher-forced next-token prediction accuracy on SQL tokens (<code>92.6% → {_pct(m['final_mean_token_accuracy'])}</code>). High token accuracy is necessary but <em>not sufficient</em> for execution correctness — a single wrong join keyword or dropped predicate still breaks execution, which is why Day 5 evaluates real execution accuracy on held-out validation splits.</li>
               <li><strong>Right — Gradient Norm &amp; Learning Rate:</strong> Gradient norms stay tightly bounded (<code>0.31–0.73</code>, clipped at <code>1.0</code>) along the cosine schedule (<code>1e-4 → 0</code>), indicating stable BF16 optimization.</li>
               <li><strong>VRAM &amp; Bit-Exact Reload:</strong> Setting <code>PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True</code> cut worst-case reserved VRAM from <code>12.88 GiB</code> to <code>{c['peak_torch_reserved_gib']:.2f} GiB</code>. Reloading <code>checkpoints/E1/final_adapter</code> reproduced identical weights and logits (<code>Δ = 0.0</code>), guaranteeing that <code>E1b</code>, <code>E2</code>, and <code>E3</code> start from the exact same initialization.</li>
+            </ul>
+          </div>
+        </section>
+        """
+
+    day5_section_html = ""
+    if e1_cval and e1_bval and day5_gate:
+        ov = day5_gate["by_axis"]["overall"]
+        unseen_ax = day5_gate["by_axis"]["seen_schema_unseen_template"]
+        seen_ax = day5_gate["by_axis"]["seen_schema_seen_template"]
+        d5_plot = (
+            '<img src="assets/plots/day5_e0_vs_e1_val.png" alt="Day 5 E0 vs E1 Validation and Sparse-Reward Gate" class="chart-img" />'
+            if "day5_e0_vs_e1_val.png" in copied_plots
+            else ""
+        )
+        gate_pill = (
+            '<span class="pill pill-done">Sparse-Reward Gate PASSED (≥10% on both R1 &amp; R2)</span>'
+            if day5_gate.get("gate_passed_both")
+            else '<span class="pill pill-warn">Sparse-Reward Gate Review Needed</span>'
+        )
+        day5_section_html = f"""
+        <section class="section" id="day5-gate">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Day 5 Measured Validation &amp; RL Readiness</span>
+              <h2>E0 vs E1 Validation &amp; Sparse-Reward Gate</h2>
+            </div>
+            {gate_pill}
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">BIRD Val Gain (RQ1)</div>
+              <div class="kpi-val">{_pct(e0_bird_acc)} → {_pct(e1_bird_acc)}</div>
+              <div class="kpi-sub">+{100*day5_gate['e0_vs_e1_deltas']['bird_val_200']:.1f} pp on held-out BIRD DBs (N=200)</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Controlled Val R2 Gain</div>
+              <div class="kpi-val">{_pct(e0_c_r2)} → {_pct(e1_c_r2)}</div>
+              <div class="kpi-sub">Seen: 86.1% (62/72) · Unseen: 20.8% (5/24)</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Mixed Groups (R1 / R2)</div>
+              <div class="kpi-val">{_pct(ov['r1']['mixed_fraction'])} / {_pct(ov['r2']['mixed_fraction'])}</div>
+              <div class="kpi-sub">3× above 10% GRPO gate ({ov['r1']['mixed']}/{ov['n_prompts']} &amp; {ov['r2']['mixed']}/{ov['n_prompts']})</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">R1 FP Rollouts Caught by R2</div>
+              <div class="kpi-val">{ov['completions']['r1_fp_exposed_by_r2']} / {ov['completions']['r1_pass']} ({_pct(ov['completions']['r1_fp_rate'])})</div>
+              <div class="kpi-sub">Unseen templates: {unseen_ax['completions']['r1_fp_exposed_by_r2']}/{unseen_ax['completions']['r1_pass']} ({_pct(unseen_ax['completions']['r1_fp_rate'])}) FP!</div>
+            </div>
+          </div>
+          <div class="chart-frame">
+            {d5_plot}
+          </div>
+          <div class="explainer">
+            <h4>How to Read the Day 5 Validation &amp; Sparse-Reward Gate Plot</h4>
+            <ul>
+              <li><strong>Left — E0 vs E1 Execution Accuracy:</strong> 1-epoch BF16 LoRA SFT (<code>E1</code>) delivered a <strong>+11.0 pp</strong> jump on real held-out BIRD databases (<code>30.5% → 41.5%</code>) and a <strong>+68.8 pp</strong> jump on Controlled Suite <code>R2</code> (<code>1.0% → 69.8%</code>). Crucially, <code>E1</code> still leaves clear headroom on hard multi-table grain traps (<code>join_grain_sum</code>: <code>33.3%</code> R1 vs <code>0.0%</code> R2 greedy) and unseen templates (<code>20.8%</code> R2, <code>37.5%</code> accidental-match rate).</li>
+              <li><strong>Right — E1 Sparse-Reward Gate (G=4 rollouts per prompt, 384 completions):</strong> GRPO requires <strong>Mixed (Amber)</strong> groups — prompts where 4 sampled rollouts include both passes and failures — so group-normalized advantages are nonzero. <code>E1</code> clears the <code>≥10%</code> gate by <strong>3×</strong> overall (<code>{_pct(ov['r1']['mixed_fraction'])}</code> R1 / <code>{_pct(ov['r2']['mixed_fraction'])}</code> R2) and even on seen templates alone (<code>{_pct(seen_ax['r1']['mixed_fraction'])}</code> R1 / <code>{_pct(seen_ax['r2']['mixed_fraction'])}</code> R2).</li>
+              <li><strong>Why R2 Has More Mixed Groups on Seen Templates ({seen_ax['r2']['mixed']} vs {seen_ax['r1']['mixed']}):</strong> On 4 prompts where all 4 rollouts accidentally passed <code>R1</code>, <code>R2</code> exposed flawed rollouts and turned zero-gradient groups into informative mixed groups. Meanwhile on <code>join_grain_sum</code>, <code>E1</code>'s best-of-4 <code>R2</code> jumps from <code>0.0%</code> (greedy) to <code>77.8%</code> (7/9) — confirming correct SQL already exists inside <code>E1</code>'s sampling distribution for Day 6–8 GRPO to amplify.</li>
             </ul>
           </div>
         </section>
@@ -1105,6 +1194,8 @@ GROUP BY s.store_id;</pre>
 
     {e1_section_html}
 
+    {day5_section_html}
+
     <section class="section" id="matrix">
       <div class="section-head">
         <div>
@@ -1152,11 +1243,11 @@ GROUP BY s.store_id;</pre>
             <tr>
               <td><strong>E1</strong> (1-epoch LoRA SFT)</td>
               <td><span class="pill {'pill-done' if e1_cval else 'pill-next'}">{'Measured' if e1_cval else 'Day 5 Next'}</span></td>
-              <td class="num">{_pct(e1_bird_acc)}</td>
-              <td class="num">{_pct(e1_c_r1)}</td>
-              <td class="num">{_pct(e1_c_r2)}</td>
-              <td class="num">{_pct(e1_c_fp_rate)}</td>
-              <td class="num">—</td>
+              <td class="num">{f"{_pct(e1_bird_acc)} ({e1_bird_cnt}/{e1_bird_n})" if e1_bval else "—"}</td>
+              <td class="num">{f"{_pct(e1_c_r1)} ({e1_c_r1_cnt}/{e1_c_n})" if e1_cval else "—"}</td>
+              <td class="num">{f"{_pct(e1_c_r2)} ({e1_c_r2_cnt}/{e1_c_n})" if e1_cval else "—"}</td>
+              <td class="num">{f"{_pct(e1_c_fp_rate)} ({e1_c_fp}/{e1_c_r1_cnt})" if e1_cval else "—"}</td>
+              <td class="num">{f"{_pct(e1_o_r1_mixed)} / {_pct(e1_o_r2_mixed)} (N={e1_o_n})" if e1_oracle else "—"}</td>
             </tr>
           </tbody>
         </table>
