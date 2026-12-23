@@ -584,8 +584,11 @@ def build_site() -> None:
 
     .grid-2 {{
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1rem;
+    }}
+    @media (max-width: 780px) {{
+      .grid-2 {{ grid-template-columns: 1fr; }}
     }}
     .card {{
       background: var(--surface);
@@ -593,6 +596,7 @@ def build_site() -> None:
       border-radius: var(--radius);
       padding: 1.2rem 1.3rem;
       box-shadow: var(--shadow);
+      min-width: 0;
     }}
     .rq-list {{
       display: grid;
@@ -1018,13 +1022,7 @@ def build_site() -> None:
         <strong>Question:</strong> "How many completed orders did each online store have in 2026, including stores with zero completed orders?"
       </p>
       <div class="grid-2">
-        <div class="mini-legend">
-        <span><strong>What this measures:</strong> Known-wrong SQL mutations injected into verified gold queries</span>
-        <span><strong>FP (Amber):</strong> Passed <code>R1</code> (base snapshot) but caught by <code>R2</code> (perturbed suite)</span>
-        <span><strong>Both (Green):</strong> Caught by both <code>R1</code> and <code>R2</code></span>
-        <span><strong>Survived (Slate):</strong> Unexposed or equivalent on all snapshots</span>
-      </div>
-      <div class="card">
+        <div class="card">
           <div class="verdict-row">
             <h3>Frozen Baseline <code>E0</code></h3>
             <span class="pill pill-warn">R1: PASS (1.0) · R2: FAIL (1/5)</span>
@@ -1041,13 +1039,7 @@ WHERE T2.channel = 'online'
   AND STRFTIME('%Y', T1.order_date) = '2026'
 GROUP BY T1.store_id;</pre>
         </div>
-        <div class="mini-legend">
-        <span><strong>What this measures:</strong> Known-wrong SQL mutations injected into verified gold queries</span>
-        <span><strong>FP (Amber):</strong> Passed <code>R1</code> (base snapshot) but caught by <code>R2</code> (perturbed suite)</span>
-        <span><strong>Both (Green):</strong> Caught by both <code>R1</code> and <code>R2</code></span>
-        <span><strong>Survived (Slate):</strong> Unexposed or equivalent on all snapshots</span>
-      </div>
-      <div class="card">
+        <div class="card">
           <div class="verdict-row">
             <h3>LoRA SFT Checkpoint <code>E1</code></h3>
             <span class="pill pill-done">R1: PASS (1.0) · R2: PASS (5/5)</span>
@@ -1242,13 +1234,7 @@ GROUP BY s.store_id;</pre>
         </div>
       </div>
       <div class="grid-2">
-        <div class="mini-legend">
-        <span><strong>What this measures:</strong> Known-wrong SQL mutations injected into verified gold queries</span>
-        <span><strong>FP (Amber):</strong> Passed <code>R1</code> (base snapshot) but caught by <code>R2</code> (perturbed suite)</span>
-        <span><strong>Both (Green):</strong> Caught by both <code>R1</code> and <code>R2</code></span>
-        <span><strong>Survived (Slate):</strong> Unexposed or equivalent on all snapshots</span>
-      </div>
-      <div class="card">
+        <div class="card">
           <h3>Public Anchor — BIRD 2026 (Zero DB Overlap)</h3>
           <p class="muted" style="font-size:0.88rem;">
             Pinned <code>birdsql/bird23-train-filtered@40684698</code> and <code>birdsql/bird_mini_dev@5b256b5a</code>
@@ -1266,13 +1252,7 @@ GROUP BY s.store_id;</pre>
             </table>
           </div>
         </div>
-        <div class="mini-legend">
-        <span><strong>What this measures:</strong> Known-wrong SQL mutations injected into verified gold queries</span>
-        <span><strong>FP (Amber):</strong> Passed <code>R1</code> (base snapshot) but caught by <code>R2</code> (perturbed suite)</span>
-        <span><strong>Both (Green):</strong> Caught by both <code>R1</code> and <code>R2</code></span>
-        <span><strong>Survived (Slate):</strong> Unexposed or equivalent on all snapshots</span>
-      </div>
-      <div class="card">
+        <div class="card">
           <h3>Controlled Synthetic Suite (4 Schemas · 11 Templates)</h3>
           <p class="muted" style="font-size:0.88rem;">
             Trained on <code>fleet</code>, <code>retail</code>, <code>maintenance</code> (8 seen templates).
