@@ -1,11 +1,14 @@
 # Verifier-Aware Post-Training for Reliable Analytical SQL
 
+> **Project Overview & Live Results Page:** [https://bshreyas13.github.io/verified-sql-posttraining/](https://bshreyas13.github.io/verified-sql-posttraining/) (built from [docs/index.html](docs/index.html) via `python3 scripts/build_site.py`)
+
 A two-week research-engineering and learning project investigating whether a more discriminating, multi-instance executable reward improves out-of-distribution semantic reliability when post-training a small open-weight language model (`Qwen/Qwen2.5-Coder-1.5B-Instruct`) with SFT and GRPO on a single RTX 5070 Ti (16 GB).
 
-**Status:** Day 2 complete (Docker + GPU verified, model cached/pinned, BIRD splits frozen, deterministic read-only verifier + reward adapter + 55 regression tests passing); no training results yet.
+**Status:** Day 4 complete (Docker + GPU verified, BIRD 2026 & controlled 3,180-DB splits frozen, read-only verifier + 51.3% R1-FP mutation audit, `E0` validation baseline, Rich NL-to-SQL CLI, `E1` 1-epoch BF16 LoRA SFT trained & reload-verified, **63/63 tests** passing). Next: Day 5 (`E0` vs `E1` validation & sparse-reward gate).
 
 ## Research Plan & Progress
 
+- Project overview & current results site: [https://bshreyas13.github.io/verified-sql-posttraining/](https://bshreyas13.github.io/verified-sql-posttraining/) ([docs/index.html](docs/index.html))
 - Progress tracker (live checklist, budget, experiment matrix, provenance): [docs/PROGRESS.md](docs/PROGRESS.md)
 - Full plan, hypotheses, splits, training configs, and Day 1–10 schedule: [docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md](docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md)
 
