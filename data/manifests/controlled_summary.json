@@ -1,0 +1,179 @@
+{
+  "generator_version": "v0.1",
+  "seed": 42,
+  "model_id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "model_revision": "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+  "seen_schemas": [
+    "fleet",
+    "retail",
+    "maintenance"
+  ],
+  "held_out_schemas": [
+    "transit"
+  ],
+  "seen_templates": [
+    "left_join_zero_count",
+    "filtered_aggregate",
+    "temporal_group_by",
+    "distinct_entity_count",
+    "join_grain_sum",
+    "weighted_rate",
+    "null_handling",
+    "top_k_ordered"
+  ],
+  "unseen_templates": [
+    "having_ratio_threshold",
+    "anti_join_missing",
+    "cte_above_family_avg"
+  ],
+  "split_seed_bases": {
+    "sft_train": 100000,
+    "rl_train": 200000,
+    "val": 300000,
+    "test_b": 500000
+  },
+  "splits": {
+    "controlled_sft": {
+      "rows": 360,
+      "fixtures_per_task": 3,
+      "schema_counts": {
+        "fleet": 120,
+        "maintenance": 120,
+        "retail": 120
+      },
+      "template_counts": {
+        "distinct_entity_count": 45,
+        "filtered_aggregate": 45,
+        "join_grain_sum": 45,
+        "left_join_zero_count": 45,
+        "null_handling": 45,
+        "temporal_group_by": 45,
+        "top_k_ordered": 45,
+        "weighted_rate": 45
+      },
+      "axis_counts": {
+        "seen_schema_seen_template": 360
+      },
+      "ordered_count": 45,
+      "max_prompt_tokens": 332,
+      "max_completion_tokens": 214
+    },
+    "controlled_rl_pool": {
+      "rows": 180,
+      "fixtures_per_task": 3,
+      "schema_counts": {
+        "fleet": 60,
+        "maintenance": 60,
+        "retail": 60
+      },
+      "template_counts": {
+        "distinct_entity_count": 23,
+        "filtered_aggregate": 23,
+        "join_grain_sum": 23,
+        "left_join_zero_count": 22,
+        "null_handling": 23,
+        "temporal_group_by": 23,
+        "top_k_ordered": 21,
+        "weighted_rate": 22
+      },
+      "axis_counts": {
+        "seen_schema_seen_template": 180
+      },
+      "ordered_count": 21,
+      "max_prompt_tokens": 331,
+      "max_completion_tokens": 214
+    },
+    "controlled_rl_120": {
+      "rows": 120,
+      "fixtures_per_task": 3,
+      "schema_counts": {
+        "fleet": 40,
+        "maintenance": 40,
+        "retail": 40
+      },
+      "template_counts": {
+        "distinct_entity_count": 15,
+        "filtered_aggregate": 15,
+        "join_grain_sum": 15,
+        "left_join_zero_count": 15,
+        "null_handling": 15,
+        "temporal_group_by": 15,
+        "top_k_ordered": 15,
+        "weighted_rate": 15
+      },
+      "axis_counts": {
+        "seen_schema_seen_template": 120
+      },
+      "ordered_count": 15,
+      "max_prompt_tokens": 331,
+      "max_completion_tokens": 214
+    },
+    "controlled_val": {
+      "rows": 96,
+      "fixtures_per_task": 5,
+      "schema_counts": {
+        "fleet": 32,
+        "maintenance": 32,
+        "retail": 32
+      },
+      "template_counts": {
+        "anti_join_missing": 6,
+        "cte_above_family_avg": 9,
+        "distinct_entity_count": 9,
+        "filtered_aggregate": 9,
+        "having_ratio_threshold": 9,
+        "join_grain_sum": 9,
+        "left_join_zero_count": 9,
+        "null_handling": 9,
+        "temporal_group_by": 9,
+        "top_k_ordered": 9,
+        "weighted_rate": 9
+      },
+      "axis_counts": {
+        "seen_schema_seen_template": 72,
+        "seen_schema_unseen_template": 24
+      },
+      "ordered_count": 18,
+      "max_prompt_tokens": 331,
+      "max_completion_tokens": 212
+    },
+    "controlled_test_b": {
+      "rows": 180,
+      "fixtures_per_task": 6,
+      "schema_counts": {
+        "fleet": 30,
+        "maintenance": 30,
+        "retail": 30,
+        "transit": 90
+      },
+      "template_counts": {
+        "anti_join_missing": 39,
+        "cte_above_family_avg": 38,
+        "distinct_entity_count": 8,
+        "filtered_aggregate": 8,
+        "having_ratio_threshold": 38,
+        "join_grain_sum": 8,
+        "left_join_zero_count": 8,
+        "null_handling": 9,
+        "temporal_group_by": 8,
+        "top_k_ordered": 8,
+        "weighted_rate": 8
+      },
+      "axis_counts": {
+        "heldout_schema_family": 90,
+        "seen_schema_unseen_template": 90
+      },
+      "ordered_count": 46,
+      "max_prompt_tokens": 329,
+      "max_completion_tokens": 178
+    }
+  },
+  "isolation_verified": true,
+  "processed_jsonl_sha256": {
+    "controlled_sft": "3681c86f726f9a89f5ce806a8d71deb4cf8802963c59e5c8df1a3843b9188ff3",
+    "controlled_rl_pool": "777e902cbb719628f8b88887394f27432779eca50f10797d7a860c3917ba016a",
+    "controlled_rl_120": "b019844d0803e7fb5a84e709bd21e142c6de07af0afb2a048277b807a8817a26",
+    "controlled_val": "ee480ffc0702a32c8929f9a356caa3ed34103ef8faa280676a072692f46ff655",
+    "controlled_test_b": "2509f2b8b0252043cbfce51b50c42fe2e29cb57e384ab1a13b1f117a50b7c5ac"
+  }
+}

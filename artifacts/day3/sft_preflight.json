@@ -1,0 +1,38 @@
+{
+  "model_id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "model_revision": "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+  "combined_sft_examples": 1560,
+  "preflight_examples": 24,
+  "preflight_optimizer_steps": 3,
+  "longest_batch_tokens": {
+    "total": 1253,
+    "prompt_masked": 1179,
+    "completion_loss_bearing": 74,
+    "eos_in_loss": 1,
+    "max_example_tokens": 1348,
+    "min_preflight_example_tokens": 1191
+  },
+  "training": {
+    "training_loss": 0.231818,
+    "sample_lora_a_param": "base_model.model.model.layers.0.self_attn.q_proj.lora_A.default.weight",
+    "sample_lora_a_max_abs_delta": 7.708556950092316e-05,
+    "sample_lora_b_param": "base_model.model.model.layers.0.self_attn.q_proj.lora_B.default.weight",
+    "sample_lora_b_max_abs_delta": 0.00020015102927573025,
+    "adapter_reload_weight_diff_a": 0.0,
+    "adapter_reload_weight_diff_b": 0.0,
+    "adapter_reload_mean_logit_diff": 0.0,
+    "adapter_reload_max_abs_logit_diff": 0.0,
+    "adapter_reload_argmax_match": 1.0,
+    "elapsed_sec": 8.91,
+    "sec_per_optimizer_step_worst_case": 2.97,
+    "processed_tokens_per_sec": 3334.6,
+    "est_full_epoch_steps": 195.0,
+    "est_full_epoch_upper_bound_min": 9.7
+  },
+  "memory": {
+    "idle_device_used_mib": 2321,
+    "peak_torch_allocated_gib": 5.572,
+    "peak_torch_reserved_gib": 6.387,
+    "post_step_device_used_mib": 9157
+  }
+}

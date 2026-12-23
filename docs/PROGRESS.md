@@ -1,9 +1,9 @@
 # Progress Tracker — Verified SQL Post-Training
 
-**Last updated:** 2026-12-22  
-**Current milestone:** Day 2 complete → **Next: Day 3** (controlled relational schema families & fixtures, mutation audit, baseline `E0`, pilot SFT)  
+**Last updated:** 2026-12-23  
+**Current milestone:** Day 3 complete → **Next: Day 4** (`E1` LoRA SFT over `1,560` combined BIRD + controlled examples)  
 **Repository:** `git@github.com:bshreyas13/verified-sql-posttraining.git` (private, `main`)  
-**Latest code commit before tracker:** `a9750a2`  
+**Latest code commit before tracker:** `da5bb18`  
 **Research plan:** [Verified_SQL_Post_Training_Research_and_Learning_Plan.md](Verified_SQL_Post_Training_Research_and_Learning_Plan.md)
 
 ---
@@ -14,8 +14,8 @@ Target: **20.0 GPU-hours** nominal (Section 7.3); hard cap: **30.0 GPU-hours** s
 
 | Work package | Planned GPU-h | Actual GPU-h | Status |
 |---|---:|---:|---|
-| GPU/container smoke, micro-exercises, E1/E2/E3 pilots | 3.0 | `< 0.1` (smoke + 1-step preflight) | In progress |
-| E0 baseline + validation oracle sampling | 1.5 | — | Pending |
+| GPU/container smoke, micro-exercises, E1/E2/E3 pilots | 3.0 | `~0.1` (smoke + 1-step + 3-step SFT preflight) | In progress |
+| E0 baseline + validation oracle sampling | 1.5 | `~0.1` (`controlled_val` + oracle-4 + `bird_val` 200) | Done (val) |
 | E1 SFT (`1,300–2,000` ex × 1 epoch) | 3.0 | — | Pending |
 | E1b continued SFT (`120` locked RL prompts + gold) | 1.0 | — | Pending |
 | E2 single-instance GRPO (`R1`, ~480 rollouts) | 4.0 | — | Pending |
@@ -50,16 +50,16 @@ Mapped to Section 11 of the research plan.
 - [x] Build and verify `scripts/demo_motivating_example.py` (`DEMO_COUNTEREXAMPLE_OK`).
 - [x] Add `tests/test_verifier.py` — **55/55 tests passing** both in GPU container (`4.38s`) and CPU-only offline CI container (`--network none`, `3.48s`).
 
-### Day 3 — Controlled Fixtures, Mutation Audit, E0 & Pilot SFT (`NEXT`)
-- [ ] Build `src/verified_sql/data/generate_fixtures.py` (3–4 relational schema families: fleet/transit, retail, maintenance/logistics, optional 4th; hold out ≥1 schema family + unseen templates/compositions).
-- [ ] Generate controlled SFT (`300–500`), RL prompt pool (`150–250`, default shared 120 sequence), validation (`80–120`), and final test (`150–250`) tasks with disjoint perturbation seeds (1 base + 2 train variants; ≥5 independent test variants).
-- [ ] Run mutation audit on verified gold SQL; measure fraction passing `R1` and failing `R2`; inspect 15–25 discrepant examples.
-- [ ] Implement `src/verified_sql/evaluation/evaluate.py` and run frozen baseline `E0` (plus validation oracle best-of-4 diagnostic).
-- [ ] Add interactive natural-language DB query CLI `scripts/query_db.py` (`--db`, `--question`, optional `--evidence`, optional `--adapter` to query any SQLite DB using `E0` or trained `E1`/`E2`/`E3` checkpoints through the read-only verifier).
-- [ ] Implement `src/verified_sql/training/preflight.py` and run longest-context pilot SFT to measure peak VRAM and throughput.
-- [ ] *Optional personal exercise (Section 8B):* manual `LoRALinear` demo in `notebooks/`.
+### Day 3 — Controlled Fixtures, Mutation Audit, E0 & Pilot SFT (`DONE` — optional notebook deferred)
+- [x] Build `src/verified_sql/data/generate_fixtures.py` (4 relational schema families: `fleet`, `retail`, `maintenance`, plus completely held-out `transit`; 8 seen + 3 held-out unseen template families; `ordered=True` on all `top_k_ordered` tasks).
+- [x] Generate controlled SFT (`360`, 3 fixtures/task), RL prompt pool (`180`, locked `controlled_rl_120`, 3 fixtures/task), validation (`96`, 5 fixtures/task), and locked Test B (`180` = `90` held-out `transit` + `90` unseen templates, 6 fixtures/task) with disjoint seeds and zero leakage (`tests/test_controlled_fixtures.py` passing; manifests in `data/manifests/controlled_*.json`).
+- [x] Run mutation audit (`src/verified_sql/data/audit_verifier.py`) on `216` non-test tasks (`612` mutants, `464` semantically wrong): **`238 / 464` (`51.3%`)** passed `R1` and failed `R2` across all 10 bug classes and all 11 templates; inspected 20 discrepancies in `artifacts/day3/mutation_audit_discrepancies.md`.
+- [x] Implement `src/verified_sql/evaluation/evaluate.py` (with locked-test guard) and run frozen baseline `E0` on validation splits: `bird_val` (`200` tasks) = `30.5%` (`61/200`); `controlled_val` (`96` tasks) = `3.1%` R1 (`3/96`), `1.0%` R2 (`1/96`), `2/3` (`66.7%`) accidental matches; oracle best-of-4 (`40` prompts) = `5.0%` R1 / `2.5%` R2 mixed groups (confirms `E1` SFT is needed before RL).
+- [x] Add interactive natural-language DB query CLI `scripts/query_db.py` (`--db`, `--question`, optional `--evidence`, optional `--adapter`) and smoke-tested end-to-end.
+- [x] Implement `src/verified_sql/training/preflight.py` and run 3-step longest-context (`1,191..1,348` tokens) BF16 LoRA SFT preflight: verified TRL `completion_only_loss` masking (`1,179` masked / `74` loss-bearing / `1` EOS), finite gradients (`lora_B` + `lora_A` both updated), bit-exact reload (`max_logit_diff = 0.0`, `argmax_match = 1.0`), `2.97 s/step` (`≤ 9.7 min` upper bound for full `E1` epoch), and `6.39 GiB` peak reserved (`8.94 GiB` whole device) with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`.
+- [ ] *Optional personal exercise (Section 8B):* manual `LoRALinear` demo in `notebooks/` (deferred to run alongside Day 4+ training).
 
-### Day 4 — SFT Run (`E1`) (`PENDING`)
+### Day 4 — SFT Run (`E1`) (`NEXT`)
 - [ ] Implement `src/verified_sql/training/sft.py` with manifest logging (config, git commit, image digest, VRAM, tokens/sec, elapsed wall time).
 - [ ] Run `E1` LoRA SFT (1 epoch over combined `BIRD + controlled` demonstrations).
 - [ ] Verify reloadable `E1` adapter, finite gradients, assistant-only loss masking, and loss curves.
@@ -148,6 +148,8 @@ Do not fill metrics until measured on locked evaluation runs.
 - **`transformers 4.57.6` offline mode:** Tokenizer regex check contacts HF even with `local_files_only=True`; always pass `-e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1` with `--network none`.
 - **SQLite `REPLACE()` false positive:** `sqlglot` parses read-only string function `REPLACE(s, a, b)` as `exp.Replace` (whereas DML `REPLACE INTO` parses as `exp.Command`). Removed `"Replace"` from forbidden AST names; regression-tested both forms.
 - **CPU-only CI `SFTConfig(bf16=True)`:** `TrainingArguments.__post_init__` rejects `bf16=True` on CPU-only machines; unit test now checks YAML `bf16 is True` and passes `torch.cuda.is_available() and torch.cuda.is_bf16_supported()` when constructing the TRL config object.
+- **CUDA caching allocator fragmentation on longest SFT batches:** Without `expandable_segments`, worst-case 1,348-token SFT batches reserved `12.88 GiB` (`15.23 GiB` whole device) despite only `5.58 GiB` allocated. Setting `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` (now baked into `compose.yaml`) dropped peak reserved to `6.39 GiB` (`8.94 GiB` whole device).
+- **BIRD gold SQL row-limit edge cases:** Two `bird_val` queries (`movies_4` = `16,649` rows, `talkingdata` = `112,887` rows) exceed the default `10,000`-row sandbox cap; `evaluate.py` now supports `--max-rows` (e.g. `200000` for BIRD eval) and catches gold verifier errors gracefully rather than aborting evaluation.
 
 ---
 
