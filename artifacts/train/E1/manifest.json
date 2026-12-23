@@ -1,0 +1,98 @@
+{
+  "run_name": "E1",
+  "started_at_utc": "2026-12-23T18:28:01.815682+00:00",
+  "finished_at_utc": "2026-12-23T18:33:12.333567+00:00",
+  "git_commit": "b3fc70c",
+  "cuda_alloc_conf": "expandable_segments:True",
+  "model_id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "model_revision": "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+  "init_adapter": null,
+  "final_adapter_dir": "checkpoints/E1/final_adapter",
+  "plot_path": "artifacts/plots/E1_sft_curves.png",
+  "datasets": [
+    {
+      "path": "data/processed/bird/bird_train_sft.jsonl",
+      "rows": 1200,
+      "sha256": "bd6d6cb4619d7b8a5393a96ea6f222d1f9bfb994f4dfe1384dd13d5dd3b76f73"
+    },
+    {
+      "path": "data/processed/controlled/controlled_sft.jsonl",
+      "rows": 360,
+      "sha256": "3681c86f726f9a89f5ce806a8d71deb4cf8802963c59e5c8df1a3843b9188ff3"
+    }
+  ],
+  "num_examples": 1560,
+  "total_prompt_tokens": 722768,
+  "total_completion_tokens": 92491,
+  "trainable_params": 18464768,
+  "total_params": 1562179072,
+  "effective_sft_config": {
+    "num_train_epochs": 1,
+    "max_length": 1536,
+    "per_device_train_batch_size": 1,
+    "gradient_accumulation_steps": 8,
+    "learning_rate": 0.0001,
+    "lr_scheduler_type": "cosine",
+    "warmup_ratio": 0.03,
+    "optim": "adamw_torch",
+    "weight_decay": 0.0,
+    "max_grad_norm": 1.0,
+    "bf16": true,
+    "fp16": false,
+    "gradient_checkpointing": true,
+    "gradient_checkpointing_kwargs": {
+      "use_reentrant": false
+    },
+    "completion_only_loss": true,
+    "packing": false,
+    "logging_steps": 10,
+    "save_steps": 50,
+    "save_total_limit": 2,
+    "report_to": "none",
+    "seed": 42
+  },
+  "lora_config": {
+    "r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "bias": "none",
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "task_type": "CAUSAL_LM"
+  },
+  "collator_mask_check": {
+    "prompt_masked": 1176,
+    "completion_loss_bearing": 54,
+    "eos_in_loss": 1
+  },
+  "metrics": {
+    "global_step": 195,
+    "training_loss": 0.14990277626575568,
+    "initial_logged_loss": 0.2644,
+    "final_logged_loss": 0.1195,
+    "final_mean_token_accuracy": 0.959667694568634
+  },
+  "reload_verification": {
+    "weight_diff_a": 0.0,
+    "weight_diff_b": 0.0,
+    "max_logit_diff": 0.0,
+    "argmax_match": 1.0
+  },
+  "compute": {
+    "elapsed_sec": 338.05,
+    "gpu_hours": 0.0939,
+    "processed_tokens_per_sec": 2411.6,
+    "sec_per_optimizer_step": 1.73,
+    "idle_device_used_mib": 8790,
+    "peak_torch_allocated_gib": 5.572,
+    "peak_torch_reserved_gib": 6.391,
+    "post_train_device_used_mib": 11025
+  }
+}

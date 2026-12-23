@@ -1,9 +1,9 @@
 # Progress Tracker — Verified SQL Post-Training
 
 **Last updated:** 2026-12-23  
-**Current milestone:** Day 3 complete → **Next: Day 4** (`E1` LoRA SFT over `1,560` combined BIRD + controlled examples)  
+**Current milestone:** Day 4 complete (`E1` LoRA SFT trained & verified) → **Next: Day 5** (`E0` vs `E1` validation comparison & sparse-reward gate)  
 **Repository:** `git@github.com:bshreyas13/verified-sql-posttraining.git` (private, `main`)  
-**Latest code commit before tracker:** `da5bb18`  
+**Latest code commit before tracker:** `b3fc70c`  
 **Research plan:** [Verified_SQL_Post_Training_Research_and_Learning_Plan.md](Verified_SQL_Post_Training_Research_and_Learning_Plan.md)
 
 ---
@@ -16,12 +16,12 @@ Target: **20.0 GPU-hours** nominal (Section 7.3); hard cap: **30.0 GPU-hours** s
 |---|---:|---:|---|
 | GPU/container smoke, micro-exercises, E1/E2/E3 pilots | 3.0 | `~0.1` (smoke + 1-step + 3-step SFT preflight) | In progress |
 | E0 baseline + validation oracle sampling | 1.5 | `~0.1` (`controlled_val` + oracle-4 + `bird_val` 200) | Done (val) |
-| E1 SFT (`1,300–2,000` ex × 1 epoch) | 3.0 | — | Pending |
+| E1 SFT (`1,300–2,000` ex × 1 epoch) | 3.0 | `0.094` (`5m 38s`, `1,560` ex, `195` steps) | Done |
 | E1b continued SFT (`120` locked RL prompts + gold) | 1.0 | — | Pending |
 | E2 single-instance GRPO (`R1`, ~480 rollouts) | 4.0 | — | Pending |
 | E3 suite GRPO (`R2`, ~480 rollouts) | 4.0 | — | Pending |
 | Locked final evaluation (E0/E1/E1b/E2/E3) | 3.0 | — | Pending |
-| **Nominal reserved total** | **19.5** | **`< 0.1`** | — |
+| **Nominal reserved total** | **19.5** | **`~0.3`** | — |
 | Contingency / optional replicate seed | ≤ 10.5 | — | Reserved |
 | **Hard constraint** | **30.0** | — | — |
 
@@ -59,12 +59,12 @@ Mapped to Section 11 of the research plan.
 - [x] Implement `src/verified_sql/training/preflight.py` and run 3-step longest-context (`1,191..1,348` tokens) BF16 LoRA SFT preflight: verified TRL `completion_only_loss` masking (`1,179` masked / `74` loss-bearing / `1` EOS), finite gradients (`lora_B` + `lora_A` both updated), bit-exact reload (`max_logit_diff = 0.0`, `argmax_match = 1.0`), `2.97 s/step` (`≤ 9.7 min` upper bound for full `E1` epoch), and `6.39 GiB` peak reserved (`8.94 GiB` whole device) with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`.
 - [ ] *Optional personal exercise (Section 8B):* manual `LoRALinear` demo in `notebooks/` (deferred to run alongside Day 4+ training).
 
-### Day 4 — SFT Run (`E1`) (`NEXT`)
-- [ ] Implement `src/verified_sql/training/sft.py` with manifest logging (config, git commit, image digest, VRAM, tokens/sec, elapsed wall time).
-- [ ] Run `E1` LoRA SFT (1 epoch over combined `BIRD + controlled` demonstrations).
-- [ ] Verify reloadable `E1` adapter, finite gradients, assistant-only loss masking, and loss curves.
+### Day 4 — SFT Run (`E1`) (`DONE`)
+- [x] Implement `src/verified_sql/training/sft.py` (supports `E1` and Day 7 `E1b` via `--init-adapter` / `--learning-rate`, collator masking guard, provenance manifest, reload verification, and automatic 3-panel training-curve plotting) + unit tests (`tests/test_sft.py`; **63/63 tests passing** in GPU and offline CPU containers).
+- [x] Run `E1` LoRA SFT (1 epoch over `1,560` combined `1,200 BIRD + 360 controlled` examples = `195` optimizer steps, `815,259` tokens): finished in **`5m 38s` (`0.094` GPU-h)**, `1.73 s/step`, `2,411.6 tok/s`, peak `5.57 GiB` allocated / `6.39 GiB` reserved (`10.77 GiB` whole device).
+- [x] Verify reloadable `E1` adapter (`checkpoints/E1/final_adapter`, bit-exact `weight_diff = 0.0`, `max_logit_diff = 0.0`, `argmax_match = 1.0`), finite gradients (`0.31–0.73`), assistant-only loss masking (`1,176` masked / `54` loss-bearing / `1` EOS), smooth loss curve (`0.2644 → 0.1195`, `96.0%` final token accuracy; [E1_sft_curves.png](../artifacts/plots/E1_sft_curves.png), [manifest.json](../artifacts/train/E1/manifest.json)), and live Rich CLI check (`retail_val_0053` flipped from `E0` `ACCIDENTAL MATCH 1/5` to `E1` `PASS 5/5`).
 
-### Day 5 — E0/E1 Validation & Sparse-Reward Gate (`PENDING`)
+### Day 5 — E0/E1 Validation & Sparse-Reward Gate (`NEXT`)
 - [ ] Evaluate `E0` and `E1` on held-out validation splits.
 - [ ] Run sparse-reward diagnostic: sample 4 completions × 30–50 validation prompts from `E1`, score both `R1` and `R2` on identical completions, measure mixed-group fraction and `R1` false positives exposed by `R2`.
 - [ ] Confirm ≥~10% nonzero-variance groups under each reward (or document/adjust before full RL).

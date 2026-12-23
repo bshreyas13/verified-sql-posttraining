@@ -25,6 +25,7 @@ Thumbs.db
 # Data & model weights
 data/raw/
 data/processed/
+checkpoints/
 *.safetensors
 *.bin
 *.pt
