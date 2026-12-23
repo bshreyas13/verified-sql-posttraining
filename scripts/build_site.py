@@ -322,6 +322,15 @@ def build_site() -> None:
           <div class="chart-frame">
             {plot_tag}
           </div>
+          <div class="explainer">
+            <h4>How to Read These SFT Diagnostics</h4>
+            <ul>
+              <li><strong>Left — Completion-Only Loss:</strong> Cross-entropy loss computed <em>only</em> on the target SQL tokens (prompt tokens masked with <code>-100</code>). A steady drop from <code>{m['initial_logged_loss']:.4f}</code> to <code>{m['final_logged_loss']:.4f}</code> over 195 steps confirms the LoRA adapter is learning the SQLite schema/prompt contract cleanly without divergence.</li>
+              <li><strong>Center — Mean Completion Token Accuracy:</strong> Teacher-forced next-token prediction accuracy on SQL tokens (<code>92.6% → {_pct(m['final_mean_token_accuracy'])}</code>). High token accuracy is necessary but <em>not sufficient</em> for execution correctness — a single wrong join keyword or dropped predicate still breaks execution, which is why Day 5 evaluates real execution accuracy on held-out validation splits.</li>
+              <li><strong>Right — Gradient Norm &amp; Learning Rate:</strong> Gradient norms stay tightly bounded (<code>0.31–0.73</code>, clipped at <code>1.0</code>) along the cosine schedule (<code>1e-4 → 0</code>), indicating stable BF16 optimization.</li>
+              <li><strong>VRAM &amp; Bit-Exact Reload:</strong> Setting <code>PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True</code> cut worst-case reserved VRAM from <code>12.88 GiB</code> to <code>{c['peak_torch_reserved_gib']:.2f} GiB</code>. Reloading <code>checkpoints/E1/final_adapter</code> reproduced identical weights and logits (<code>Δ = 0.0</code>), guaranteeing that <code>E1b</code>, <code>E2</code>, and <code>E3</code> start from the exact same initialization.</li>
+            </ul>
+          </div>
         </section>
         """
 
@@ -334,19 +343,21 @@ def build_site() -> None:
   <meta name="description" content="Research engineering project studying whether multi-instance execution rewards (R2) reduce accidental SQL correctness over single-instance rewards (R1) when post-training Qwen2.5-Coder-1.5B with SFT and GRPO on one RTX 5070 Ti." />
   <style>
     :root {{
-      --bg: #0b1020;
-      --surface: #12192e;
-      --surface-2: #18223d;
-      --border: #263354;
-      --text: #e6edf7;
-      --muted: #93a4c3;
-      --accent: #60a5fa;
-      --accent-2: #34d399;
-      --warn: #fbbf24;
-      --danger: #f87171;
-      --purple: #a78bfa;
-      --code-bg: #0a0f1d;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-2: #059669;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+      --code-bg: #f1f5f9;
       --radius: 12px;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
       --maxw: 1120px;
     }}
     * {{ box-sizing: border-box; }}
@@ -354,11 +365,11 @@ def build_site() -> None:
     body {{
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-      background: radial-gradient(1200px 600px at 20% -10%, rgba(96,165,250,0.14), transparent 60%),
-                  radial-gradient(900px 500px at 90% 0%, rgba(52,211,153,0.09), transparent 55%),
+      background: radial-gradient(1100px 480px at 15% -8%, rgba(37,99,235,0.07), transparent 60%),
+                  radial-gradient(900px 420px at 90% -5%, rgba(5,150,105,0.06), transparent 55%),
                   var(--bg);
       color: var(--text);
-      line-height: 1.58;
+      line-height: 1.6;
     }}
     a {{ color: var(--accent); text-decoration: none; }}
     a:hover {{ text-decoration: underline; }}
@@ -366,22 +377,23 @@ def build_site() -> None:
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }}
     code {{
-      background: rgba(96,165,250,0.12);
-      color: #bfdbfe;
-      padding: 0.14em 0.42em;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #dbeafe;
+      padding: 0.1em 0.38em;
       border-radius: 5px;
-      font-size: 0.88em;
+      font-size: 0.87em;
     }}
     pre {{
       background: var(--code-bg);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       border-radius: 9px;
       padding: 0.9rem 1rem;
       overflow-x: auto;
-      font-size: 0.84rem;
-      line-height: 1.48;
+      font-size: 0.83rem;
+      line-height: 1.5;
       margin: 0.5rem 0 0;
-      color: #dbeafe;
+      color: #0f172a;
     }}
     .wrap {{
       max-width: var(--maxw);
@@ -393,8 +405,8 @@ def build_site() -> None:
       top: 0;
       z-index: 20;
       backdrop-filter: blur(12px);
-      background: rgba(11, 16, 32, 0.82);
-      border-bottom: 1px solid rgba(38, 51, 84, 0.7);
+      background: rgba(255, 255, 255, 0.88);
+      border-bottom: 1px solid var(--border);
     }}
     .nav-inner {{
       display: flex;
@@ -417,7 +429,7 @@ def build_site() -> None:
       height: 9px;
       border-radius: 50%;
       background: var(--accent-2);
-      box-shadow: 0 0 10px var(--accent-2);
+      box-shadow: 0 0 0 3px rgba(5,150,105,0.18);
     }}
     .nav-links {{
       display: flex;
@@ -426,16 +438,16 @@ def build_site() -> None:
       color: var(--muted);
       flex-wrap: wrap;
     }}
-    .nav-links a {{ color: var(--muted); }}
-    .nav-links a:hover {{ color: var(--text); text-decoration: none; }}
+    .nav-links a {{ color: var(--muted); font-weight: 500; }}
+    .nav-links a:hover {{ color: var(--accent); text-decoration: none; }}
 
     .hero {{
-      padding: 3.4rem 0 2.2rem;
+      padding: 3.2rem 0 2.2rem;
     }}
     .badge-row {{
       display: flex;
       flex-wrap: wrap;
-      gap: 0.55rem;
+      gap: 0.5rem;
       margin-bottom: 1.1rem;
     }}
     .pill {{
@@ -444,32 +456,32 @@ def build_site() -> None:
       gap: 0.35rem;
       font-size: 0.76rem;
       font-weight: 600;
-      letter-spacing: 0.03em;
-      padding: 0.28rem 0.7rem;
+      letter-spacing: 0.025em;
+      padding: 0.28rem 0.72rem;
       border-radius: 999px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       background: var(--surface);
       color: var(--text);
     }}
     .pill-done {{
-      background: rgba(52,211,153,0.14);
-      border-color: rgba(52,211,153,0.4);
-      color: #6ee7b7;
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #047857;
     }}
     .pill-next {{
-      background: rgba(96,165,250,0.16);
-      border-color: rgba(96,165,250,0.5);
-      color: #93c5fd;
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1d4ed8;
     }}
     .pill-pending {{
-      background: rgba(147,164,195,0.08);
-      border-color: rgba(147,164,195,0.25);
-      color: var(--muted);
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #64748b;
     }}
     .pill-warn {{
-      background: rgba(251,191,36,0.14);
-      border-color: rgba(251,191,36,0.45);
-      color: #fde68a;
+      background: #fffbeb;
+      border-color: #fde68a;
+      color: #b45309;
     }}
     h1 {{
       font-size: clamp(1.85rem, 3.6vw, 2.75rem);
@@ -477,6 +489,7 @@ def build_site() -> None:
       letter-spacing: -0.025em;
       margin: 0 0 0.85rem;
       max-width: 860px;
+      color: #0f172a;
     }}
     .lead {{
       font-size: 1.05rem;
@@ -501,18 +514,21 @@ def build_site() -> None:
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 1rem 1.15rem;
+      box-shadow: var(--shadow);
     }}
     .kpi-label {{
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--muted);
+      font-weight: 600;
     }}
     .kpi-val {{
-      font-size: 1.48rem;
+      font-size: 1.46rem;
       font-weight: 700;
       margin: 0.25rem 0 0.2rem;
       letter-spacing: -0.02em;
+      color: #0f172a;
     }}
     .kpi-sub {{
       font-size: 0.82rem;
@@ -524,6 +540,7 @@ def build_site() -> None:
       background: var(--surface-2);
       overflow: hidden;
       margin-top: 0.55rem;
+      border: 1px solid var(--border);
     }}
     .progress-fill {{
       height: 100%;
@@ -533,7 +550,7 @@ def build_site() -> None:
 
     .section {{
       padding: 2.2rem 0;
-      border-top: 1px solid rgba(38, 51, 84, 0.55);
+      border-top: 1px solid var(--border);
     }}
     .section-head {{
       display: flex;
@@ -541,25 +558,27 @@ def build_site() -> None:
       justify-content: space-between;
       gap: 1rem;
       flex-wrap: wrap;
-      margin-bottom: 1.25rem;
+      margin-bottom: 1.15rem;
     }}
     .eyebrow {{
       display: block;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       text-transform: uppercase;
       letter-spacing: 0.09em;
       color: var(--accent);
-      font-weight: 600;
+      font-weight: 700;
       margin-bottom: 0.25rem;
     }}
     h2 {{
       margin: 0;
       font-size: 1.45rem;
       letter-spacing: -0.015em;
+      color: #0f172a;
     }}
     h3 {{
       margin: 0 0 0.5rem;
-      font-size: 1.05rem;
+      font-size: 1.03rem;
+      color: #0f172a;
     }}
     .muted {{ color: var(--muted); }}
 
@@ -573,6 +592,7 @@ def build_site() -> None:
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 1.2rem 1.3rem;
+      box-shadow: var(--shadow);
     }}
     .rq-list {{
       display: grid;
@@ -584,13 +604,14 @@ def build_site() -> None:
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 1rem 1.1rem;
+      box-shadow: var(--shadow);
     }}
     .rq-card.primary {{
-      border-color: rgba(96,165,250,0.55);
-      background: linear-gradient(180deg, rgba(96,165,250,0.08), var(--surface));
+      border-color: #93c5fd;
+      background: linear-gradient(180deg, #eff6ff 0%, #ffffff 65%);
     }}
     .rq-tag {{
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 700;
       color: var(--accent);
       text-transform: uppercase;
@@ -612,13 +633,16 @@ def build_site() -> None:
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 0.9rem 1rem;
+      box-shadow: var(--shadow);
     }}
     .day-card.status-done {{
-      border-color: rgba(52,211,153,0.38);
+      border-color: #a7f3d0;
+      background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 45%);
     }}
     .day-card.status-next {{
-      border-color: rgba(96,165,250,0.65);
-      box-shadow: 0 0 0 1px rgba(96,165,250,0.2);
+      border-color: #93c5fd;
+      background: linear-gradient(180deg, #eff6ff 0%, #ffffff 45%);
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.12);
     }}
     .day-top {{
       display: flex;
@@ -634,6 +658,7 @@ def build_site() -> None:
     .day-card h4 {{
       margin: 0 0 0.35rem;
       font-size: 0.94rem;
+      color: #0f172a;
     }}
     .day-card p {{
       margin: 0;
@@ -646,6 +671,7 @@ def build_site() -> None:
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--surface);
+      box-shadow: var(--shadow);
     }}
     table {{
       width: 100%;
@@ -654,14 +680,14 @@ def build_site() -> None:
     }}
     th, td {{
       padding: 0.72rem 0.9rem;
-      border-bottom: 1px solid rgba(38, 51, 84, 0.65);
+      border-bottom: 1px solid var(--border);
       text-align: left;
     }}
     th {{
       background: var(--surface-2);
-      color: var(--muted);
+      color: #334155;
       font-weight: 600;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }}
@@ -676,30 +702,30 @@ def build_site() -> None:
       color: var(--muted);
       margin-bottom: 0.9rem;
     }}
-    .legend-item {{ display: inline-flex; align-items: center; gap: 0.4rem; }}
+    .legend-item {{ display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 500; }}
     .swatch {{ width: 11px; height: 11px; border-radius: 3px; display: inline-block; }}
-    .seg-fp {{ background: var(--warn); }}
-    .seg-both {{ background: var(--accent-2); }}
-    .seg-surv {{ background: #3b4b70; }}
+    .seg-fp {{ background: #d97706; }}
+    .seg-both {{ background: #059669; }}
+    .seg-surv {{ background: #cbd5e1; }}
 
     .bar-row {{
       display: grid;
       grid-template-columns: minmax(220px, 1.3fr) 2fr 92px;
       align-items: center;
       gap: 0.8rem;
-      padding: 0.45rem 0;
-      border-bottom: 1px solid rgba(38, 51, 84, 0.4);
+      padding: 0.48rem 0;
+      border-bottom: 1px solid var(--border);
     }}
     .bar-row:last-child {{ border-bottom: none; }}
     .bar-label {{ display: flex; flex-direction: column; gap: 0.15rem; }}
     .bar-meta {{ font-size: 0.76rem; color: var(--muted); }}
     .bar-track {{
       display: flex;
-      height: 14px;
-      border-radius: 7px;
+      height: 15px;
+      border-radius: 8px;
       overflow: hidden;
-      background: var(--code-bg);
-      border: 1px solid var(--border);
+      background: #f1f5f9;
+      border: 1px solid var(--border-strong);
     }}
     .bar-seg {{ height: 100%; }}
     .bar-nums {{
@@ -707,6 +733,7 @@ def build_site() -> None:
       color: var(--muted);
       text-align: right;
       font-variant-numeric: tabular-nums;
+      font-weight: 500;
     }}
     @media (max-width: 720px) {{
       .bar-row {{ grid-template-columns: 1fr; gap: 0.35rem; }}
@@ -716,24 +743,52 @@ def build_site() -> None:
     .chart-frame {{
       background: #ffffff;
       border-radius: var(--radius);
-      padding: 0.6rem;
+      padding: 0.75rem;
       border: 1px solid var(--border);
+      box-shadow: var(--shadow);
     }}
     .chart-img {{
       display: block;
       width: 100%;
       height: auto;
-      border-radius: 8px;
+      border-radius: 6px;
     }}
 
     .callout {{
-      background: rgba(251, 191, 36, 0.08);
-      border: 1px solid rgba(251, 191, 36, 0.35);
+      background: #fffbeb;
+      border: 1px solid #fde68a;
       border-radius: var(--radius);
       padding: 0.9rem 1.1rem;
       font-size: 0.88rem;
-      color: #fef3c7;
+      color: #92400e;
       margin-bottom: 1rem;
+    }}
+    .explainer {{
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 1rem 1.2rem;
+      margin-top: 1rem;
+      font-size: 0.88rem;
+      color: #334155;
+    }}
+    .explainer h4 {{
+      margin: 0 0 0.45rem;
+      font-size: 0.84rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+    }}
+    .explainer ul {{
+      margin: 0.35rem 0 0;
+      padding-left: 1.15rem;
+    }}
+    .explainer li {{
+      margin: 0.3rem 0;
+    }}
+    .explainer p {{
+      margin: 0.35rem 0 0;
     }}
     .legend-grid {{
       display: grid;
@@ -750,7 +805,7 @@ def build_site() -> None:
       grid-template-columns: 112px 1fr;
       gap: 0.6rem;
       padding: 0.42rem 0;
-      border-bottom: 1px solid rgba(38, 51, 84, 0.45);
+      border-bottom: 1px solid var(--border);
       font-size: 0.85rem;
       align-items: baseline;
     }}
@@ -776,7 +831,7 @@ def build_site() -> None:
     }}
     .mini-legend strong {{ color: var(--text); }}
     abbr[title] {{
-      text-decoration: underline dotted rgba(147, 164, 195, 0.65);
+      text-decoration: underline dotted rgba(71, 85, 105, 0.55);
       text-underline-offset: 3px;
       cursor: help;
     }}
@@ -786,9 +841,10 @@ def build_site() -> None:
       justify-content: space-between;
       gap: 0.5rem;
       margin-bottom: 0.5rem;
+      flex-wrap: wrap;
     }}
     footer {{
-      border-top: 1px solid rgba(38, 51, 84, 0.6);
+      border-top: 1px solid var(--border);
       padding: 2rem 0 3rem;
       color: var(--muted);
       font-size: 0.84rem;
@@ -1010,6 +1066,15 @@ WHERE s.channel = 'online'
 GROUP BY s.store_id;</pre>
         </div>
       </div>
+      <div class="explainer">
+        <h4>Why This Example Matters</h4>
+        <p>
+          All 5 database snapshots share the <strong>exact same schema, foreign keys, and question</strong> — only the table rows change.
+          On <code>retail_val_0053_base</code>, all 4 online stores happened to have 1 completed 2026 order, so <code>E0</code>'s wrong <code>INNER JOIN</code>
+          returned the exact same 4 rows as gold (<strong>R1 = 1.0</strong>). Across <code>v1</code>–<code>v4</code>, where 2–4 online stores have zero completed 2026 orders,
+          <code>INNER JOIN</code> drops those stores entirely (returning 1–2 rows instead of 4–5), exposing the bug under <strong>R2 = 0.0 (1/5)</strong>.
+        </p>
+      </div>
     </section>
 
     <section class="section" id="audit">
@@ -1034,6 +1099,15 @@ GROUP BY s.store_id;</pre>
           <span class="legend-item" style="margin-left:auto;">Right column: <code>FP / Both / Survived</code></span>
         </div>
         {_render_mutation_bars(audit)}
+      </div>
+      <div class="explainer">
+        <h4>How to Read the SQL Mutation Audit</h4>
+        <ul>
+          <li><strong>What this tests (verifier quality, not model accuracy):</strong> Before training RL models, we took <strong>216 verified non-test tasks</strong> (<code>controlled_rl_120</code> + <code>controlled_val</code>) and programmatically injected 10 realistic analytical SQL bugs into their gold queries (<code>612</code> syntactically valid mutants total), then scored every mutant under both <code>R1</code> and <code>R2</code>.</li>
+          <li><strong>Reading the 3 bar segments (<code>FP / Both / Survived</code>):</strong> <strong>Amber (FP)</strong> = wrong query returned the exact same rows as gold on <code>base</code> (fooled <code>R1</code>) but failed ≥1 perturbed snapshot under <code>R2</code>. <strong>Green (Both)</strong> = already failed on <code>base</code>. <strong>Slate (Survived)</strong> = matched gold on all snapshots (either semantically equivalent on that task, e.g. no empty groups for <code>COALESCE</code>, or unexposed by our perturbations).</li>
+          <li><strong>Key takeaway:</strong> Among the <strong>{wrong_muts} provably wrong mutants</strong> (Amber + Green), <strong>{_pct(fp_wrong_rate)} ({fp_muts}/{wrong_muts}) fooled <code>R1</code> and were caught only by <code>R2</code></strong>. Structural mistakes (<code>drop_distinct</code> 90%, <code>naive_fanout_join</code> 83%, <code>move_on_predicate_to_where</code> 73%, <code>count_col_to_count_star</code> 70%, <code>left_to_inner_join</code> 69%) slip past single-instance checks far more often than simple filter drops (<code>drop_year_filter</code>, mostly Green because multi-year rows already exist in <code>base</code>).</li>
+          <li><strong>Caveat:</strong> Surviving all snapshots (Slate) is <em>not</em> a mathematical proof of query equivalence — it only means no tested counterexample exposed a difference.</li>
+        </ul>
       </div>
     </section>
 
@@ -1150,6 +1224,14 @@ GROUP BY s.store_id;</pre>
           </tbody>
         </table>
       </div>
+      <div class="explainer">
+        <h4>How to Interpret Current Validation &amp; Final Tables</h4>
+        <ul>
+          <li><strong>Why <code>E0</code> scores <code>30.5%</code> on BIRD Val vs. <code>3.1% / 1.0%</code> on Controlled Val:</strong> Frozen <code>Qwen2.5-Coder-1.5B-Instruct</code> already handles simple single-table/2-table BIRD queries reasonably well, but struggles with strict multi-table analytical contracts (case-sensitive filters, <code>LEFT JOIN ... ON</code> placement, explicit tie-breakers, and zero-row preservation) before SFT adaptation. Even among its 3 base passes on Controlled Val, <strong>2 of 3 (66.7%)</strong> were accidental matches exposed by <code>R2</code>.</li>
+          <li><strong>Why <code>Best-of-4 Mixed Groups</code> matters (Sparse-Reward Gate):</strong> GRPO learns from reward contrast within a group of 4 rollouts for the same prompt. Frozen <code>E0</code> only had <strong>5.0% (R1) / 2.5% (R2)</strong> mixed groups — too sparse for RL to learn effectively. Day 5 re-runs this exact gate on <code>E1</code> to confirm ≥~10% mixed groups before launching <code>E2</code> and <code>E3</code>.</li>
+          <li><strong>Why the Final Matrix is blank (<code>—</code>):</strong> Per pre-registered test isolation, <strong>Test A</strong> and <strong>Test B</strong> are evaluated once on Day 9 after all checkpoints (<code>E0</code>, <code>E1</code>, <code>E1b</code>, <code>E2</code>, <code>E3</code>) are frozen so zero tuning leaks into final numbers.</li>
+        </ul>
+      </div>
     </section>
 
     <section class="section" id="datasets">
@@ -1208,6 +1290,13 @@ GROUP BY s.store_id;</pre>
             </table>
           </div>
         </div>
+      </div>
+      <div class="explainer">
+        <h4>Why Two Complementary Benchmarks?</h4>
+        <ul>
+          <li><strong>BIRD 2026 (Public Real-World Anchor):</strong> Anchors the study in messy, real-world SQLite schemas with zero database overlap across train (54 DBs), validation (9 DBs), and Mini-Dev Test A (9 DBs). However, BIRD ships only <em>one static database snapshot per DB</em>, so it cannot separate lucky single-snapshot matches from semantically robust SQL.</li>
+          <li><strong>Controlled Synthetic Suite (Primary RQ3 Stress Test):</strong> Generated with reproducible seeds and strict foreign-key validity so every task carries multiple perturbed snapshots (<code>3</code> for training, <code>5</code> for validation, <code>6</code> for locked Test B). Holding out an entire unseen schema family (<code>transit</code>) plus 3 unseen SQL templates on known schemas tests both schema generalization and compositional generalization.</li>
+        </ul>
       </div>
     </section>
   </main>
