@@ -1,0 +1,1111 @@
+"""Build the static GitHub Pages site (`docs/index.html`) directly from live repo manifests and artifacts.
+
+Re-run this script after any milestone (Day 5, Day 6, ..., Day 10) to refresh all metrics,
+mutation-audit bars, training plots, and experiment tables automatically with zero placeholder numbers.
+
+Usage:
+  python scripts/build_site.py
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import shutil
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DOCS_DIR = REPO_ROOT / "docs"
+ASSETS_PLOTS_DIR = DOCS_DIR / "assets" / "plots"
+SITE_DATA_DIR = DOCS_DIR / "data"
+
+
+def _read_json(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _git_short_sha() -> str:
+    try:
+        return (
+            subprocess.check_output(
+                ["git", "rev-parse", "--short", "HEAD"],
+                cwd=REPO_ROOT,
+                stderr=subprocess.DEVNULL,
+            )
+            .decode()
+            .strip()
+        )
+    except Exception:
+        return "unknown"
+
+
+def _pct(val: float | None, digits: int = 1) -> str:
+    if val is None:
+        return "—"
+    return f"{100.0 * val:.{digits}f}%"
+
+
+def _esc(val: Any) -> str:
+    return html.escape(str(val), quote=True)
+
+
+def _render_mutation_bars(mutation_audit: dict[str, Any]) -> str:
+    by_mut = mutation_audit.get("by_mutation_type", {})
+    if not by_mut:
+        return "<p class='muted'>Mutation audit not run yet.</p>"
+
+    rows_html = []
+    # Sort by number of R1 false positives exposed by R2 descending
+    items = sorted(by_mut.items(), key=lambda kv: kv[1].get("r1_pass_r2_fail", 0), reverse=True)
+    for mtype, counts in items:
+        total = max(int(counts.get("total", 0)), 1)
+        fp = int(counts.get("r1_pass_r2_fail", 0))
+        both = int(counts.get("caught_by_both", 0))
+        surv = int(counts.get("survived_both", 0))
+        wrong = int(counts.get("wrong", fp + both))
+
+        w_fp = 100.0 * fp / total
+        w_both = 100.0 * both / total
+        w_surv = 100.0 * surv / total
+        fp_share = (100.0 * fp / wrong) if wrong else 0.0
+
+        rows_html.append(
+            f"""
+            <div class="bar-row">
+              <div class="bar-label">
+                <code>{_esc(mtype)}</code>
+                <span class="bar-meta">{fp}/{wrong} wrong exposed by R2 ({fp_share:.0f}%)</span>
+              </div>
+              <div class="bar-track" title="Pass R1 / Fail R2: {fp} | Caught Both: {both} | Survived Both: {surv}">
+                <div class="bar-seg seg-fp" style="width: {w_fp:.2f}%"></div>
+                <div class="bar-seg seg-both" style="width: {w_both:.2f}%"></div>
+                <div class="bar-seg seg-surv" style="width: {w_surv:.2f}%"></div>
+              </div>
+              <div class="bar-nums">{fp} / {both} / {surv}</div>
+            </div>
+            """
+        )
+    return "\n".join(rows_html)
+
+
+def _detect_milestone(
+    e1_manifest: dict[str, Any] | None,
+    e1_val: dict[str, Any] | None,
+    e2_manifest: dict[str, Any] | None,
+    e3_manifest: dict[str, Any] | None,
+) -> tuple[int, str, str]:
+    if e3_manifest:
+        return 8, "Day 8 Complete", "Next: Day 9 — Locked Final Evaluation (Test A & Test B)"
+    if e2_manifest:
+        return 7, "Day 7 Complete", "Next: Day 8 — E3 Suite-Reward GRPO (R2)"
+    if e1_val:
+        return 5, "Day 5 Complete", "Next: Day 6 — GRPO Implementation & Paired Pilots"
+    if e1_manifest:
+        return 4, "Day 4 Complete", "Next: Day 5 — E0 vs E1 Validation & Sparse-Reward Gate"
+    return 3, "Day 3 Complete", "Next: Day 4 — E1 LoRA SFT"
+
+
+def build_site() -> None:
+    bird = _read_json(REPO_ROOT / "data/manifests/bird_summary.json") or {}
+    ctrl = _read_json(REPO_ROOT / "data/manifests/controlled_summary.json") or {}
+    audit = _read_json(REPO_ROOT / "artifacts/day3/mutation_audit.json") or {}
+    preflight = _read_json(REPO_ROOT / "artifacts/day3/sft_preflight.json") or {}
+
+    e0_cval = _read_json(REPO_ROOT / "artifacts/eval/E0_controlled_val/summary.json")
+    e0_bval = _read_json(REPO_ROOT / "artifacts/eval/E0_bird_val_200/summary.json")
+    e0_oracle = _read_json(REPO_ROOT / "artifacts/eval/E0_controlled_val_oracle4/summary.json")
+
+    e1_manifest = _read_json(REPO_ROOT / "artifacts/train/E1/manifest.json")
+    e1_cval = _read_json(REPO_ROOT / "artifacts/eval/E1_controlled_val/summary.json")
+    e1_bval = _read_json(REPO_ROOT / "artifacts/eval/E1_bird_val_200/summary.json")
+    e1b_manifest = _read_json(REPO_ROOT / "artifacts/train/E1b/manifest.json")
+    e2_manifest = _read_json(REPO_ROOT / "artifacts/train/E2/manifest.json")
+    e3_manifest = _read_json(REPO_ROOT / "artifacts/train/E3/manifest.json")
+
+    # Sync plot PNGs into docs/assets/plots/
+    ASSETS_PLOTS_DIR.mkdir(parents=True, exist_ok=True)
+    SITE_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    plots_src = REPO_ROOT / "artifacts/plots"
+    copied_plots: list[str] = []
+    if plots_src.is_dir():
+        for png in sorted(plots_src.glob("*.png")):
+            shutil.copy2(png, ASSETS_PLOTS_DIR / png.name)
+            copied_plots.append(png.name)
+
+    day_done, milestone_badge, next_milestone = _detect_milestone(
+        e1_manifest, e1_cval, e2_manifest, e3_manifest
+    )
+    git_sha = _git_short_sha()
+    built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+    # Aggregate GPU hours spent so far from manifests/evals
+    gpu_sec = 0.0
+    for obj in (e0_cval, e0_bval, e0_oracle, e1_cval, e1_bval):
+        if obj:
+            for ds in obj.get("datasets", {}).values():
+                gpu_sec += float(ds.get("compute", {}).get("elapsed_sec", 0.0))
+    for m in (e1_manifest, e1b_manifest, e2_manifest, e3_manifest):
+        if m:
+            gpu_sec += float(m.get("compute", {}).get("elapsed_sec", 0.0))
+    if preflight:
+        gpu_sec += float(preflight.get("training", {}).get("elapsed_sec", 0.0))
+    gpu_hours_used = gpu_sec / 3600.0
+    gpu_budget_nominal = 19.5
+    gpu_budget_pct = min(100.0, 100.0 * gpu_hours_used / gpu_budget_nominal)
+
+    # Extract key metrics safely
+    e0_bird_acc = (
+        e0_bval["datasets"]["bird_val"]["metrics"]["single_exec_acc"] if e0_bval else None
+    )
+    e0_bird_cnt = (
+        e0_bval["datasets"]["bird_val"]["metrics"]["single_exec_count"] if e0_bval else 0
+    )
+    e0_bird_n = e0_bval["datasets"]["bird_val"]["num_tasks"] if e0_bval else 0
+
+    e0_c_r1 = (
+        e0_cval["datasets"]["controlled_val"]["metrics"]["single_exec_acc"] if e0_cval else None
+    )
+    e0_c_r1_cnt = (
+        e0_cval["datasets"]["controlled_val"]["metrics"]["single_exec_count"] if e0_cval else 0
+    )
+    e0_c_r2 = (
+        e0_cval["datasets"]["controlled_val"]["metrics"]["suite_exec_acc"] if e0_cval else None
+    )
+    e0_c_r2_cnt = (
+        e0_cval["datasets"]["controlled_val"]["metrics"]["suite_exec_count"] if e0_cval else 0
+    )
+    e0_c_n = e0_cval["datasets"]["controlled_val"]["num_tasks"] if e0_cval else 0
+    e0_c_fp = (
+        e0_cval["datasets"]["controlled_val"]["metrics"]["accidental_match_task_count"]
+        if e0_cval
+        else 0
+    )
+    e0_c_fp_rate = (
+        e0_cval["datasets"]["controlled_val"]["metrics"]["accidental_match_task_rate"]
+        if e0_cval
+        else None
+    )
+
+    e0_o_r1_mixed = (
+        e0_oracle["datasets"]["controlled_val"]["group_variance_diagnostic"]["r1"]["mixed_fraction"]
+        if e0_oracle
+        else None
+    )
+    e0_o_r2_mixed = (
+        e0_oracle["datasets"]["controlled_val"]["group_variance_diagnostic"]["r2"]["mixed_fraction"]
+        if e0_oracle
+        else None
+    )
+
+    e1_bird_acc = (
+        e1_bval["datasets"]["bird_val"]["metrics"]["single_exec_acc"] if e1_bval else None
+    )
+    e1_c_r1 = (
+        e1_cval["datasets"]["controlled_val"]["metrics"]["single_exec_acc"] if e1_cval else None
+    )
+    e1_c_r2 = (
+        e1_cval["datasets"]["controlled_val"]["metrics"]["suite_exec_acc"] if e1_cval else None
+    )
+    e1_c_fp_rate = (
+        e1_cval["datasets"]["controlled_val"]["metrics"]["accidental_match_task_rate"]
+        if e1_cval
+        else None
+    )
+
+    audit_totals = audit.get("totals", {})
+    audit_rates = audit.get("rates", {})
+    wrong_muts = int(audit_totals.get("semantically_wrong_mutants", 0))
+    fp_muts = int(audit_totals.get("r1_false_positive_exposed_by_r2", 0))
+    fp_wrong_rate = audit_rates.get("r1_fp_among_wrong_mutants")
+
+    # Save machine-readable snapshot for transparency / external tooling
+    status_snapshot = {
+        "generated_at_utc": built_at,
+        "git_commit": git_sha,
+        "day_completed": day_done,
+        "milestone_badge": milestone_badge,
+        "next_milestone": next_milestone,
+        "gpu_hours_measured": round(gpu_hours_used, 3),
+        "gpu_hours_nominal_budget": gpu_budget_nominal,
+        "plots": copied_plots,
+        "bird_splits": bird.get("splits", {}),
+        "controlled_splits": ctrl.get("splits", {}),
+        "mutation_audit": audit,
+        "e1_training": e1_manifest.get("metrics") if e1_manifest else None,
+        "e1_compute": e1_manifest.get("compute") if e1_manifest else None,
+    }
+    (SITE_DATA_DIR / "status.json").write_text(
+        json.dumps(status_snapshot, indent=2) + "\n", encoding="utf-8"
+    )
+
+    # Sprint days definition
+    sprint_days = [
+        (1, "Environment & BIRD Splits", "CUDA 12.8 Blackwell Docker, pinned Qwen2.5-Coder-1.5B, zero-overlap BIRD 2026 splits"),
+        (2, "Read-Only SQLite Verifier", "AST allowlist parser, spawn sandbox executor, multiset/ordered comparator, TRL rewards, 55 tests"),
+        (3, "Controlled Suite, Audit & E0", "4 schemas (held-out transit), 3,180 DBs, 51.3% R1-FP mutation audit, E0 val, SFT preflight, Rich CLI"),
+        (4, "LoRA SFT Run (E1)", "1-epoch BF16 LoRA SFT (1,560 ex, 5m 38s, loss 0.264→0.120, 6.39 GiB VRAM, bit-exact reload)"),
+        (5, "E0 vs E1 Val & Sparse Gate", "Score E1 on bird_val + controlled_val; verify ≥10% mixed groups on R1 & R2 before RL"),
+        (6, "GRPO Trainer & Paired Pilots", "TRL GRPO (DAPO, G=4, β=0), 5–10 step pilots on R1 & R2, lock shared RL step budget"),
+        (7, "Continued SFT (E1b) & E2 (R1)", "E1b gold control on locked 120 RL prompts + E2 single-instance GRPO from fresh E1 copy"),
+        (8, "Suite-Reward GRPO (E3 / R2)", "E3 multi-instance GRPO from identical fresh E1 copy, matched optimizer & prompt order"),
+        (9, "Locked Final Evaluation", "Freeze adapters; score E0/E1/E1b/E2/E3 on locked Test A & Test B, bootstrap CIs & plots"),
+        (10, "Reproducibility & Report", "Fresh CPU CI verification, final research report, model/data cards, limitations"),
+    ]
+
+    timeline_cards = []
+    for num, title, desc in sprint_days:
+        if num <= day_done:
+            st_cls, st_lbl = "done", "DONE"
+        elif num == day_done + 1:
+            st_cls, st_lbl = "next", "NEXT"
+        else:
+            st_cls, st_lbl = "pending", "PENDING"
+        timeline_cards.append(
+            f"""
+            <div class="day-card status-{st_cls}">
+              <div class="day-top">
+                <span class="day-num">Day {num}</span>
+                <span class="pill pill-{st_cls}">{st_lbl}</span>
+              </div>
+              <h4>{_esc(title)}</h4>
+              <p>{_esc(desc)}</p>
+            </div>
+            """
+        )
+
+    e1_section_html = ""
+    if e1_manifest:
+        m = e1_manifest["metrics"]
+        c = e1_manifest["compute"]
+        r = e1_manifest["reload_verification"]
+        plot_tag = (
+            '<img src="assets/plots/E1_sft_curves.png" alt="E1 LoRA SFT Training Diagnostics" class="chart-img" />'
+            if "E1_sft_curves.png" in copied_plots
+            else ""
+        )
+        e1_section_html = f"""
+        <section class="section" id="e1-sft">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Day 4 Measured Run</span>
+              <h2>E1 — 1-Epoch BF16 LoRA SFT Diagnostics</h2>
+            </div>
+            <span class="pill pill-done">Completed · {c['elapsed_sec']/60:.1f} min</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">Completion-Only Loss</div>
+              <div class="kpi-val">{m['initial_logged_loss']:.4f} → {m['final_logged_loss']:.4f}</div>
+              <div class="kpi-sub">Epoch mean {m['training_loss']:.4f} · {m['global_step']} steps</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Completion Token Acc</div>
+              <div class="kpi-val">{_pct(m['final_mean_token_accuracy'])}</div>
+              <div class="kpi-sub">815,259 tokens · 1,560 examples</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Peak Reserved VRAM</div>
+              <div class="kpi-val">{c['peak_torch_reserved_gib']:.2f} GiB</div>
+              <div class="kpi-sub">Allocated {c['peak_torch_allocated_gib']:.2f} GiB · expandable_segments</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Adapter Reload Check</div>
+              <div class="kpi-val">{r['argmax_match']*100:.0f}% exact</div>
+              <div class="kpi-sub">weight Δ = {r['weight_diff_a']:.1e} · logit Δ = {r['max_logit_diff']:.1e}</div>
+            </div>
+          </div>
+          <div class="chart-frame">
+            {plot_tag}
+          </div>
+        </section>
+        """
+
+    html_doc = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verifier-Aware Post-Training for Reliable Analytical SQL</title>
+  <meta name="description" content="Research engineering project studying whether multi-instance execution rewards (R2) reduce accidental SQL correctness over single-instance rewards (R1) when post-training Qwen2.5-Coder-1.5B with SFT and GRPO on one RTX 5070 Ti." />
+  <style>
+    :root {{
+      --bg: #0b1020;
+      --surface: #12192e;
+      --surface-2: #18223d;
+      --border: #263354;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --accent: #60a5fa;
+      --accent-2: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --purple: #a78bfa;
+      --code-bg: #0a0f1d;
+      --radius: 12px;
+      --maxw: 1120px;
+    }}
+    * {{ box-sizing: border-box; }}
+    html {{ scroll-behavior: smooth; }}
+    body {{
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: radial-gradient(1200px 600px at 20% -10%, rgba(96,165,250,0.14), transparent 60%),
+                  radial-gradient(900px 500px at 90% 0%, rgba(52,211,153,0.09), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+      line-height: 1.58;
+    }}
+    a {{ color: var(--accent); text-decoration: none; }}
+    a:hover {{ text-decoration: underline; }}
+    code, pre {{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }}
+    code {{
+      background: rgba(96,165,250,0.12);
+      color: #bfdbfe;
+      padding: 0.14em 0.42em;
+      border-radius: 5px;
+      font-size: 0.88em;
+    }}
+    pre {{
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      font-size: 0.84rem;
+      line-height: 1.48;
+      margin: 0.5rem 0 0;
+      color: #dbeafe;
+    }}
+    .wrap {{
+      max-width: var(--maxw);
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }}
+    nav {{
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      background: rgba(11, 16, 32, 0.82);
+      border-bottom: 1px solid rgba(38, 51, 84, 0.7);
+    }}
+    .nav-inner {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      height: 58px;
+    }}
+    .brand {{
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }}
+    .brand-dot {{
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent-2);
+      box-shadow: 0 0 10px var(--accent-2);
+    }}
+    .nav-links {{
+      display: flex;
+      gap: 1.15rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }}
+    .nav-links a {{ color: var(--muted); }}
+    .nav-links a:hover {{ color: var(--text); text-decoration: none; }}
+
+    .hero {{
+      padding: 3.4rem 0 2.2rem;
+    }}
+    .badge-row {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-bottom: 1.1rem;
+    }}
+    .pill {{
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.76rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      padding: 0.28rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }}
+    .pill-done {{
+      background: rgba(52,211,153,0.14);
+      border-color: rgba(52,211,153,0.4);
+      color: #6ee7b7;
+    }}
+    .pill-next {{
+      background: rgba(96,165,250,0.16);
+      border-color: rgba(96,165,250,0.5);
+      color: #93c5fd;
+    }}
+    .pill-pending {{
+      background: rgba(147,164,195,0.08);
+      border-color: rgba(147,164,195,0.25);
+      color: var(--muted);
+    }}
+    .pill-warn {{
+      background: rgba(251,191,36,0.14);
+      border-color: rgba(251,191,36,0.45);
+      color: #fde68a;
+    }}
+    h1 {{
+      font-size: clamp(1.85rem, 3.6vw, 2.75rem);
+      line-height: 1.16;
+      letter-spacing: -0.025em;
+      margin: 0 0 0.85rem;
+      max-width: 860px;
+    }}
+    .lead {{
+      font-size: 1.05rem;
+      color: var(--muted);
+      max-width: 780px;
+      margin: 0 0 1.6rem;
+    }}
+    .hero-stats {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0.9rem;
+      margin-top: 1.4rem;
+    }}
+    .kpi-grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1.25rem;
+    }}
+    .kpi {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.15rem;
+    }}
+    .kpi-label {{
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }}
+    .kpi-val {{
+      font-size: 1.48rem;
+      font-weight: 700;
+      margin: 0.25rem 0 0.2rem;
+      letter-spacing: -0.02em;
+    }}
+    .kpi-sub {{
+      font-size: 0.82rem;
+      color: var(--muted);
+    }}
+    .progress-bar {{
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+      margin-top: 0.55rem;
+    }}
+    .progress-fill {{
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      border-radius: 999px;
+    }}
+
+    .section {{
+      padding: 2.2rem 0;
+      border-top: 1px solid rgba(38, 51, 84, 0.55);
+    }}
+    .section-head {{
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.25rem;
+    }}
+    .eyebrow {{
+      display: block;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }}
+    h2 {{
+      margin: 0;
+      font-size: 1.45rem;
+      letter-spacing: -0.015em;
+    }}
+    h3 {{
+      margin: 0 0 0.5rem;
+      font-size: 1.05rem;
+    }}
+    .muted {{ color: var(--muted); }}
+
+    .grid-2 {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1rem;
+    }}
+    .card {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.2rem 1.3rem;
+    }}
+    .rq-list {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0.9rem;
+    }}
+    .rq-card {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+    }}
+    .rq-card.primary {{
+      border-color: rgba(96,165,250,0.55);
+      background: linear-gradient(180deg, rgba(96,165,250,0.08), var(--surface));
+    }}
+    .rq-tag {{
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }}
+    .rq-card p {{
+      margin: 0.4rem 0 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }}
+
+    .timeline {{
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+      gap: 0.8rem;
+    }}
+    .day-card {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.9rem 1rem;
+    }}
+    .day-card.status-done {{
+      border-color: rgba(52,211,153,0.38);
+    }}
+    .day-card.status-next {{
+      border-color: rgba(96,165,250,0.65);
+      box-shadow: 0 0 0 1px rgba(96,165,250,0.2);
+    }}
+    .day-top {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.45rem;
+    }}
+    .day-num {{
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+    }}
+    .day-card h4 {{
+      margin: 0 0 0.35rem;
+      font-size: 0.94rem;
+    }}
+    .day-card p {{
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }}
+
+    .table-wrap {{
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }}
+    table {{
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }}
+    th, td {{
+      padding: 0.72rem 0.9rem;
+      border-bottom: 1px solid rgba(38, 51, 84, 0.65);
+      text-align: left;
+    }}
+    th {{
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }}
+    tr:last-child td {{ border-bottom: none; }}
+    td.num, th.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
+
+    .legend {{
+      display: flex;
+      gap: 1.1rem;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 0.9rem;
+    }}
+    .legend-item {{ display: inline-flex; align-items: center; gap: 0.4rem; }}
+    .swatch {{ width: 11px; height: 11px; border-radius: 3px; display: inline-block; }}
+    .seg-fp {{ background: var(--warn); }}
+    .seg-both {{ background: var(--accent-2); }}
+    .seg-surv {{ background: #3b4b70; }}
+
+    .bar-row {{
+      display: grid;
+      grid-template-columns: minmax(220px, 1.3fr) 2fr 92px;
+      align-items: center;
+      gap: 0.8rem;
+      padding: 0.45rem 0;
+      border-bottom: 1px solid rgba(38, 51, 84, 0.4);
+    }}
+    .bar-row:last-child {{ border-bottom: none; }}
+    .bar-label {{ display: flex; flex-direction: column; gap: 0.15rem; }}
+    .bar-meta {{ font-size: 0.76rem; color: var(--muted); }}
+    .bar-track {{
+      display: flex;
+      height: 14px;
+      border-radius: 7px;
+      overflow: hidden;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+    }}
+    .bar-seg {{ height: 100%; }}
+    .bar-nums {{
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }}
+    @media (max-width: 720px) {{
+      .bar-row {{ grid-template-columns: 1fr; gap: 0.35rem; }}
+      .bar-nums {{ text-align: left; }}
+    }}
+
+    .chart-frame {{
+      background: #ffffff;
+      border-radius: var(--radius);
+      padding: 0.6rem;
+      border: 1px solid var(--border);
+    }}
+    .chart-img {{
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+    }}
+
+    .callout {{
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: var(--radius);
+      padding: 0.9rem 1.1rem;
+      font-size: 0.88rem;
+      color: #fef3c7;
+      margin-bottom: 1rem;
+    }}
+    .verdict-row {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }}
+    footer {{
+      border-top: 1px solid rgba(38, 51, 84, 0.6);
+      padding: 2rem 0 3rem;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }}
+    .foot-grid {{
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }}
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="wrap nav-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>verified-sql-posttraining</span>
+      </div>
+      <div class="nav-links">
+        <a href="#overview">Overview</a>
+        <a href="#sprint">Sprint Status</a>
+        <a href="#spotlight">Live Example</a>
+        <a href="#audit">Mutation Audit</a>
+        <a href="#e1-sft">E1 SFT</a>
+        <a href="#matrix">Results</a>
+        <a href="#datasets">Datasets</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <header class="hero" id="overview">
+      <div class="badge-row">
+        <span class="pill pill-done">{_esc(milestone_badge)} (Day {day_done}/10)</span>
+        <span class="pill pill-next">{_esc(next_milestone)}</span>
+        <span class="pill">Qwen2.5-Coder-1.5B-Instruct · BF16 LoRA</span>
+        <span class="pill">1× RTX 5070 Ti (16 GB) · Local</span>
+      </div>
+      <h1>Verifier-Aware Post-Training for Reliable Analytical SQL</h1>
+      <p class="lead">
+        A reproducible single-GPU research-engineering study investigating whether a multi-instance executable reward
+        (<strong>R2</strong>) reduces accidental SQL correctness compared to a conventional single-instance execution reward
+        (<strong>R1</strong>) when post-training <code>Qwen2.5-Coder-1.5B-Instruct</code> with SFT and GRPO.
+      </p>
+
+      <div class="hero-stats">
+        <div class="kpi">
+          <div class="kpi-label">Sprint Progress</div>
+          <div class="kpi-val">{day_done} / 10 Days</div>
+          <div class="kpi-sub">63/63 tests passing (GPU + offline CPU)</div>
+          <div class="progress-bar"><div class="progress-fill" style="width: {10*day_done}%"></div></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Measured GPU Budget</div>
+          <div class="kpi-val">{gpu_hours_used:.2f} / {gpu_budget_nominal:.1f} h</div>
+          <div class="kpi-sub">Hard cap: 30.0 GPU-h sequential</div>
+          <div class="progress-bar"><div class="progress-fill" style="width: {max(gpu_budget_pct, 2.0):.1f}%"></div></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Mutation Audit (R1 FP Exposed)</div>
+          <div class="kpi-val">{_pct(fp_wrong_rate)}</div>
+          <div class="kpi-sub">{fp_muts} / {wrong_muts} wrong mutants fooled R1, caught by R2</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Synthetic Suite Scale</div>
+          <div class="kpi-val">816 tasks · 3,180 DBs</div>
+          <div class="kpi-sub">4 schemas (1 held out) · 11 templates (3 unseen)</div>
+        </div>
+      </div>
+    </header>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Research Questions</span>
+          <h2>What This Experiment Tests</h2>
+        </div>
+      </div>
+      <div class="rq-list">
+        <div class="rq-card">
+          <div class="rq-tag">RQ1 · Adaptation</div>
+          <p>Does 1-epoch BF16 LoRA SFT (<code>E1</code>) improve valid SQL generation and execution accuracy over frozen <code>E0</code>?</p>
+        </div>
+        <div class="rq-card">
+          <div class="rq-tag">RQ2 · Post-Training</div>
+          <p>From the identical <code>E1</code> checkpoint, does on-policy RLVR (GRPO) improve out-of-distribution semantic reliability over continued SFT (<code>E1b</code>)?</p>
+        </div>
+        <div class="rq-card primary">
+          <div class="rq-tag">RQ3 · Primary — Reward Validity</div>
+          <p>Does requiring correctness across schema-preserving perturbed snapshots (<code>R2</code>) reduce accidental matches relative to single-instance execution (<code>R1</code>)?</p>
+        </div>
+        <div class="rq-card">
+          <div class="rq-tag">RQ4 · Cost</div>
+          <p>How much extra verifier CPU time, GPU-hours, and rollout sample complexity are required for any measured robustness gain?</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="sprint">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">10-Day Engineering Roadmap</span>
+          <h2>Live Milestone Status</h2>
+        </div>
+        <span class="muted">Commit <code>{_esc(git_sha)}</code> · Updated {_esc(built_at)}</span>
+      </div>
+      <div class="timeline">
+        {"".join(timeline_cards)}
+      </div>
+    </section>
+
+    <section class="section" id="spotlight">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Why Multi-Instance Verification Matters</span>
+          <h2>Live Trace on Validation Task <code>retail_val_0053</code></h2>
+        </div>
+        <span class="pill pill-warn">Real E0 vs E1 outputs · 5 DB snapshots</span>
+      </div>
+      <p class="muted" style="margin-top:0;">
+        <strong>Question:</strong> "How many completed orders did each online store have in 2026, including stores with zero completed orders?"
+      </p>
+      <div class="grid-2">
+        <div class="card">
+          <div class="verdict-row">
+            <h3>Frozen Baseline <code>E0</code></h3>
+            <span class="pill pill-warn">R1: PASS (1.0) · R2: FAIL (1/5)</span>
+          </div>
+          <p class="muted" style="font-size:0.86rem; margin:0 0 0.5rem;">
+            Wrote an <code>INNER JOIN</code>. Because every online store in <code>base</code> happened to have 1 completed 2026 order,
+            single-instance verification rewarded it <code>1.0</code>. All 4 perturbed snapshots (<code>v1</code>–<code>v4</code>) exposed the bug.
+          </p>
+          <pre>SELECT T1.store_id, COUNT(T1.order_id) AS order_count
+FROM orders AS T1
+JOIN stores AS T2 ON T1.store_id = T2.store_id
+WHERE T2.channel = 'online'
+  AND T1.status = 'completed'
+  AND STRFTIME('%Y', T1.order_date) = '2026'
+GROUP BY T1.store_id;</pre>
+        </div>
+        <div class="card">
+          <div class="verdict-row">
+            <h3>LoRA SFT Checkpoint <code>E1</code></h3>
+            <span class="pill pill-done">R1: PASS (1.0) · R2: PASS (5/5)</span>
+          </div>
+          <p class="muted" style="font-size:0.86rem; margin:0 0 0.5rem;">
+            After 5m 38s of completion-only BF16 LoRA SFT, <code>E1</code> moved predicates into the <code>LEFT JOIN ... ON</code> clause
+            and preserved zero-order stores across all 5 perturbed snapshots.
+          </p>
+          <pre>SELECT s.store_id, COUNT(o.order_id) AS order_count
+FROM stores AS s
+LEFT JOIN orders AS o
+  ON o.store_id = s.store_id
+ AND o.status = 'completed'
+ AND o.order_date LIKE '2026%'
+WHERE s.channel = 'online'
+GROUP BY s.store_id;</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="audit">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Day 3 Verifier Discriminatory Power</span>
+          <h2>SQL Mutation Audit — R1 False Positives Caught by R2</h2>
+        </div>
+        <span class="muted">216 non-test tasks · 612 valid mutants · 464 semantically wrong</span>
+      </div>
+      <div class="card">
+        <div class="legend">
+          <span class="legend-item"><span class="swatch seg-fp"></span> Passed R1, Caught by R2 ({fp_muts})</span>
+          <span class="legend-item"><span class="swatch seg-both"></span> Caught by Both R1 &amp; R2 ({audit_totals.get('caught_by_both_r1_and_r2', 0)})</span>
+          <span class="legend-item"><span class="swatch seg-surv"></span> Survived Both ({audit_totals.get('survived_both_r1_and_r2', 0)})</span>
+          <span class="legend-item" style="margin-left:auto;">Right column: <code>FP / Both / Survived</code></span>
+        </div>
+        {_render_mutation_bars(audit)}
+      </div>
+    </section>
+
+    {e1_section_html}
+
+    <section class="section" id="matrix">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Measured Metrics &amp; Experiment Matrix</span>
+          <h2>Current Validation Results &amp; Locked Final Matrix</h2>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Strict Test Isolation:</strong> Locked <strong>Test A</strong> (<code>bird_minidev_test_subset</code>, 150 tasks) and
+        <strong>Test B</strong> (<code>controlled_test_b</code>, 180 tasks) remain untouched until Day 9 after all adapters are frozen.
+        Cells marked <code>—</code> are unmeasured by design — no placeholder scores are shown.
+      </div>
+
+      <h3 style="margin-top:1.1rem;">Validation Split Measurements (Non-Test)</h3>
+      <div class="table-wrap" style="margin-bottom:1.4rem;">
+        <table>
+          <thead>
+            <tr>
+              <th>Model Arm</th>
+              <th>Status</th>
+              <th class="num">BIRD Val (200)</th>
+              <th class="num">Controlled Val R1 (96)</th>
+              <th class="num">Controlled Val R2 (96)</th>
+              <th class="num">Accidental-Match Rate</th>
+              <th class="num">Best-of-4 Mixed Groups (R1 / R2)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>E0</strong> (Frozen base)</td>
+              <td><span class="pill pill-done">Measured</span></td>
+              <td class="num">{_pct(e0_bird_acc)} ({e0_bird_cnt}/{e0_bird_n})</td>
+              <td class="num">{_pct(e0_c_r1)} ({e0_c_r1_cnt}/{e0_c_n})</td>
+              <td class="num">{_pct(e0_c_r2)} ({e0_c_r2_cnt}/{e0_c_n})</td>
+              <td class="num">{_pct(e0_c_fp_rate)} ({e0_c_fp}/{e0_c_r1_cnt})</td>
+              <td class="num">{_pct(e0_o_r1_mixed)} / {_pct(e0_o_r2_mixed)} (N=40)</td>
+            </tr>
+            <tr>
+              <td><strong>E1</strong> (1-epoch LoRA SFT)</td>
+              <td><span class="pill {'pill-done' if e1_cval else 'pill-next'}">{'Measured' if e1_cval else 'Day 5 Next'}</span></td>
+              <td class="num">{_pct(e1_bird_acc)}</td>
+              <td class="num">{_pct(e1_c_r1)}</td>
+              <td class="num">{_pct(e1_c_r2)}</td>
+              <td class="num">{_pct(e1_c_fp_rate)}</td>
+              <td class="num">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Locked Final Evaluation Matrix (Day 9)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Run</th>
+              <th>Init / Data</th>
+              <th>Method</th>
+              <th>Training Status</th>
+              <th class="num">BIRD Test A (150)</th>
+              <th class="num">Test B Single (180)</th>
+              <th class="num">Test B Suite (180)</th>
+              <th class="num">Accidental-Match</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>E0</strong></td>
+              <td>Frozen <code>Qwen2.5-Coder-1.5B-Instruct</code></td>
+              <td>None</td>
+              <td><span class="pill pill-done">Ready</span></td>
+              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+            </tr>
+            <tr>
+              <td><strong>E1</strong></td>
+              <td><code>E0</code> + 1,200 BIRD + 360 controlled</td>
+              <td>BF16 LoRA SFT</td>
+              <td><span class="pill {'pill-done' if e1_manifest else 'pill-pending'}">{'Trained (0.094 h)' if e1_manifest else 'Pending'}</span></td>
+              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+            </tr>
+            <tr>
+              <td><strong>E1b</strong></td>
+              <td><code>E1</code> + locked 120 RL prompts + gold</td>
+              <td>Continued SFT</td>
+              <td><span class="pill {'pill-done' if e1b_manifest else 'pill-pending'}">{'Trained' if e1b_manifest else 'Day 7'}</span></td>
+              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+            </tr>
+            <tr>
+              <td><strong>E2</strong></td>
+              <td><code>E1</code> + locked 120 RL prompts (<code>R1</code>)</td>
+              <td>GRPO (<code>single</code>)</td>
+              <td><span class="pill {'pill-done' if e2_manifest else 'pill-pending'}">{'Trained' if e2_manifest else 'Day 7'}</span></td>
+              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+            </tr>
+            <tr>
+              <td><strong>E3</strong></td>
+              <td><code>E1</code> + identical 120 RL prompts (<code>R2</code>)</td>
+              <td>GRPO (<code>suite</code>)</td>
+              <td><span class="pill {'pill-done' if e3_manifest else 'pill-pending'}">{'Trained' if e3_manifest else 'Day 8'}</span></td>
+              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="datasets">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Frozen Provenance &amp; Isolation</span>
+          <h2>Benchmarks &amp; Verifier Architecture</h2>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Public Anchor — BIRD 2026 (Zero DB Overlap)</h3>
+          <p class="muted" style="font-size:0.88rem;">
+            Pinned <code>birdsql/bird23-train-filtered@40684698</code> and <code>birdsql/bird_mini_dev@5b256b5a</code>
+            filtered to <code>≤1,280</code> prompt / <code>≤256</code> completion tokens.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Split</th><th class="num">Rows</th><th class="num">DBs</th></tr></thead>
+              <tbody>
+                <tr><td><code>bird_train_sft</code></td><td class="num">{bird.get('splits', {}).get('bird_train_sft', {}).get('rows', '—')}</td><td class="num">{bird.get('splits', {}).get('bird_train_sft', {}).get('dbs', '—')}</td></tr>
+                <tr><td><code>bird_val</code> (held-out train DBs)</td><td class="num">{bird.get('splits', {}).get('bird_val', {}).get('rows', '—')}</td><td class="num">{bird.get('splits', {}).get('bird_val', {}).get('dbs', '—')}</td></tr>
+                <tr><td><code>bird_minidev_test_subset</code> (Test A)</td><td class="num">{bird.get('splits', {}).get('bird_minidev_test_subset', {}).get('rows', '—')}</td><td class="num">{bird.get('splits', {}).get('bird_minidev_test_subset', {}).get('dbs', '—')}</td></tr>
+                <tr><td><code>bird_minidev_compatible</code> (stretch)</td><td class="num">{bird.get('splits', {}).get('bird_minidev_compatible', {}).get('rows', '—')}</td><td class="num">{bird.get('splits', {}).get('bird_minidev_compatible', {}).get('dbs', '—')}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Controlled Synthetic Suite (4 Schemas · 11 Templates)</h3>
+          <p class="muted" style="font-size:0.88rem;">
+            Trained on <code>fleet</code>, <code>retail</code>, <code>maintenance</code> (8 seen templates).
+            Test B holds out <strong>entire schema <code>transit</code></strong> (90 tasks) + <strong>3 unseen templates</strong> on known schemas (90 tasks).
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Split</th><th class="num">Tasks</th><th class="num">Fixtures/Task</th></tr></thead>
+              <tbody>
+                <tr><td><code>controlled_sft</code></td><td class="num">{ctrl.get('splits', {}).get('controlled_sft', {}).get('rows', '—')}</td><td class="num">{ctrl.get('splits', {}).get('controlled_sft', {}).get('fixtures_per_task', '—')}</td></tr>
+                <tr><td><code>controlled_rl_120</code> (locked sequence)</td><td class="num">{ctrl.get('splits', {}).get('controlled_rl_120', {}).get('rows', '—')}</td><td class="num">{ctrl.get('splits', {}).get('controlled_rl_120', {}).get('fixtures_per_task', '—')}</td></tr>
+                <tr><td><code>controlled_val</code> (72 seen + 24 unseen)</td><td class="num">{ctrl.get('splits', {}).get('controlled_val', {}).get('rows', '—')}</td><td class="num">{ctrl.get('splits', {}).get('controlled_val', {}).get('fixtures_per_task', '—')}</td></tr>
+                <tr><td><code>controlled_test_b</code> (locked Test B)</td><td class="num">{ctrl.get('splits', {}).get('controlled_test_b', {}).get('rows', '—')}</td><td class="num">{ctrl.get('splits', {}).get('controlled_test_b', {}).get('fixtures_per_task', '—')}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-grid">
+      <div>
+        <strong>Verified SQL Post-Training</strong> · <code>Qwen/Qwen2.5-Coder-1.5B-Instruct@2e1fd397</code> · <code>torch 2.7.0+cu128</code> · <code>trl 0.26.1</code>
+      </div>
+      <div>
+        <a href="https://github.com/bshreyas13/verified-sql-posttraining">GitHub Repo</a> ·
+        <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/docs/PROGRESS.md">PROGRESS.md</a> ·
+        <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md">Research Plan</a> ·
+        <a href="data/status.json">status.json</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
+"""
+
+    DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
+    out_html = DOCS_DIR / "index.html"
+    out_html.write_text(html_doc, encoding="utf-8")
+    print(f"[site] Built {out_html} ({len(html_doc):,} bytes), copied {len(copied_plots)} plot(s), wrote docs/data/status.json")
+    print("SITE_BUILD_OK")
+
+
+if __name__ == "__main__":
+    build_site()

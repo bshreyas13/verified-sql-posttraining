@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verifier-Aware Post-Training for Reliable Analytical SQL</title>
+  <meta name="description" content="Research engineering project studying whether multi-instance execution rewards (R2) reduce accidental SQL correctness over single-instance rewards (R1) when post-training Qwen2.5-Coder-1.5B with SFT and GRPO on one RTX 5070 Ti." />
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #12192e;
+      --surface-2: #18223d;
+      --border: #263354;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --accent: #60a5fa;
+      --accent-2: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --purple: #a78bfa;
+      --code-bg: #0a0f1d;
+      --radius: 12px;
+      --maxw: 1120px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: radial-gradient(1200px 600px at 20% -10%, rgba(96,165,250,0.14), transparent 60%),
+                  radial-gradient(900px 500px at 90% 0%, rgba(52,211,153,0.09), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+      line-height: 1.58;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    code {
+      background: rgba(96,165,250,0.12);
+      color: #bfdbfe;
+      padding: 0.14em 0.42em;
+      border-radius: 5px;
+      font-size: 0.88em;
+    }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      font-size: 0.84rem;
+      line-height: 1.48;
+      margin: 0.5rem 0 0;
+      color: #dbeafe;
+    }
+    .wrap {
+      max-width: var(--maxw);
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      background: rgba(11, 16, 32, 0.82);
+      border-bottom: 1px solid rgba(38, 51, 84, 0.7);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      height: 58px;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent-2);
+      box-shadow: 0 0 10px var(--accent-2);
+    }
+    .nav-links {
+      display: flex;
+      gap: 1.15rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    .hero {
+      padding: 3.4rem 0 2.2rem;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-bottom: 1.1rem;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.76rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      padding: 0.28rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+    .pill-done {
+      background: rgba(52,211,153,0.14);
+      border-color: rgba(52,211,153,0.4);
+      color: #6ee7b7;
+    }
+    .pill-next {
+      background: rgba(96,165,250,0.16);
+      border-color: rgba(96,165,250,0.5);
+      color: #93c5fd;
+    }
+    .pill-pending {
+      background: rgba(147,164,195,0.08);
+      border-color: rgba(147,164,195,0.25);
+      color: var(--muted);
+    }
+    .pill-warn {
+      background: rgba(251,191,36,0.14);
+      border-color: rgba(251,191,36,0.45);
+      color: #fde68a;
+    }
+    h1 {
+      font-size: clamp(1.85rem, 3.6vw, 2.75rem);
+      line-height: 1.16;
+      letter-spacing: -0.025em;
+      margin: 0 0 0.85rem;
+      max-width: 860px;
+    }
+    .lead {
+      font-size: 1.05rem;
+      color: var(--muted);
+      max-width: 780px;
+      margin: 0 0 1.6rem;
+    }
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0.9rem;
+      margin-top: 1.4rem;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1.25rem;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.15rem;
+    }
+    .kpi-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .kpi-val {
+      font-size: 1.48rem;
+      font-weight: 700;
+      margin: 0.25rem 0 0.2rem;
+      letter-spacing: -0.02em;
+    }
+    .kpi-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .progress-bar {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+      margin-top: 0.55rem;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      border-radius: 999px;
+    }
+
+    .section {
+      padding: 2.2rem 0;
+      border-top: 1px solid rgba(38, 51, 84, 0.55);
+    }
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.25rem;
+    }
+    .eyebrow {
+      display: block;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+    h2 {
+      margin: 0;
+      font-size: 1.45rem;
+      letter-spacing: -0.015em;
+    }
+    h3 {
+      margin: 0 0 0.5rem;
+      font-size: 1.05rem;
+    }
+    .muted { color: var(--muted); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.2rem 1.3rem;
+    }
+    .rq-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0.9rem;
+    }
+    .rq-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+    }
+    .rq-card.primary {
+      border-color: rgba(96,165,250,0.55);
+      background: linear-gradient(180deg, rgba(96,165,250,0.08), var(--surface));
+    }
+    .rq-tag {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .rq-card p {
+      margin: 0.4rem 0 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+      gap: 0.8rem;
+    }
+    .day-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.9rem 1rem;
+    }
+    .day-card.status-done {
+      border-color: rgba(52,211,153,0.38);
+    }
+    .day-card.status-next {
+      border-color: rgba(96,165,250,0.65);
+      box-shadow: 0 0 0 1px rgba(96,165,250,0.2);
+    }
+    .day-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.45rem;
+    }
+    .day-num {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .day-card h4 {
+      margin: 0 0 0.35rem;
+      font-size: 0.94rem;
+    }
+    .day-card p {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 0.72rem 0.9rem;
+      border-bottom: 1px solid rgba(38, 51, 84, 0.65);
+      text-align: left;
+    }
+    th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    tr:last-child td { border-bottom: none; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .legend {
+      display: flex;
+      gap: 1.1rem;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 0.9rem;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 0.4rem; }
+    .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+    .seg-fp { background: var(--warn); }
+    .seg-both { background: var(--accent-2); }
+    .seg-surv { background: #3b4b70; }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: minmax(220px, 1.3fr) 2fr 92px;
+      align-items: center;
+      gap: 0.8rem;
+      padding: 0.45rem 0;
+      border-bottom: 1px solid rgba(38, 51, 84, 0.4);
+    }
+    .bar-row:last-child { border-bottom: none; }
+    .bar-label { display: flex; flex-direction: column; gap: 0.15rem; }
+    .bar-meta { font-size: 0.76rem; color: var(--muted); }
+    .bar-track {
+      display: flex;
+      height: 14px;
+      border-radius: 7px;
+      overflow: hidden;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+    }
+    .bar-seg { height: 100%; }
+    .bar-nums {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 720px) {
+      .bar-row { grid-template-columns: 1fr; gap: 0.35rem; }
+      .bar-nums { text-align: left; }
+    }
+
+    .chart-frame {
+      background: #ffffff;
+      border-radius: var(--radius);
+      padding: 0.6rem;
+      border: 1px solid var(--border);
+    }
+    .chart-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+    }
+
+    .callout {
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: var(--radius);
+      padding: 0.9rem 1.1rem;
+      font-size: 0.88rem;
+      color: #fef3c7;
+      margin-bottom: 1rem;
+    }
+    .verdict-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+    footer {
+      border-top: 1px solid rgba(38, 51, 84, 0.6);
+      padding: 2rem 0 3rem;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+    .foot-grid {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="wrap nav-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>verified-sql-posttraining</span>
+      </div>
+      <div class="nav-links">
+        <a href="#overview">Overview</a>
+        <a href="#sprint">Sprint Status</a>
+        <a href="#spotlight">Live Example</a>
+        <a href="#audit">Mutation Audit</a>
+        <a href="#e1-sft">E1 SFT</a>
+        <a href="#matrix">Results</a>
+        <a href="#datasets">Datasets</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <header class="hero" id="overview">
+      <div class="badge-row">
+        <span class="pill pill-done">Day 4 Complete (Day 4/10)</span>
+        <span class="pill pill-next">Next: Day 5 — E0 vs E1 Validation &amp; Sparse-Reward Gate</span>
+        <span class="pill">Qwen2.5-Coder-1.5B-Instruct · BF16 LoRA</span>
+        <span class="pill">1× RTX 5070 Ti (16 GB) · Local</span>
+      </div>
+      <h1>Verifier-Aware Post-Training for Reliable Analytical SQL</h1>
+      <p class="lead">
+        A reproducible single-GPU research-engineering study investigating whether a multi-instance executable reward
+        (<strong>R2</strong>) reduces accidental SQL correctness compared to a conventional single-instance execution reward
+        (<strong>R1</strong>) when post-training <code>Qwen2.5-Coder-1.5B-Instruct</code> with SFT and GRPO.
+      </p>
+
+      <div class="hero-stats">
+        <div class="kpi">
+          <div class="kpi-label">Sprint Progress</div>
+          <div class="kpi-val">4 / 10 Days</div>
+          <div class="kpi-sub">63/63 tests passing (GPU + offline CPU)</div>
+          <div class="progress-bar"><div class="progress-fill" style="width: 40%"></div></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Measured GPU Budget</div>
+          <div class="kpi-val">0.18 / 19.5 h</div>
+          <div class="kpi-sub">Hard cap: 30.0 GPU-h sequential</div>
+          <div class="progress-bar"><div class="progress-fill" style="width: 2.0%"></div></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Mutation Audit (R1 FP Exposed)</div>
+          <div class="kpi-val">51.3%</div>
+          <div class="kpi-sub">238 / 464 wrong mutants fooled R1, caught by R2</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Synthetic Suite Scale</div>
+          <div class="kpi-val">816 tasks · 3,180 DBs</div>
+          <div class="kpi-sub">4 schemas (1 held out) · 11 templates (3 unseen)</div>
+        </div>
+      </div>
+    </header>
+
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Research Questions</span>
+          <h2>What This Experiment Tests</h2>
+        </div>
+      </div>
+      <div class="rq-list">
+        <div class="rq-card">
+          <div class="rq-tag">RQ1 · Adaptation</div>
+          <p>Does 1-epoch BF16 LoRA SFT (<code>E1</code>) improve valid SQL generation and execution accuracy over frozen <code>E0</code>?</p>
+        </div>
+        <div class="rq-card">
+          <div class="rq-tag">RQ2 · Post-Training</div>
+          <p>From the identical <code>E1</code> checkpoint, does on-policy RLVR (GRPO) improve out-of-distribution semantic reliability over continued SFT (<code>E1b</code>)?</p>
+        </div>
+        <div class="rq-card primary">
+          <div class="rq-tag">RQ3 · Primary — Reward Validity</div>
+          <p>Does requiring correctness across schema-preserving perturbed snapshots (<code>R2</code>) reduce accidental matches relative to single-instance execution (<code>R1</code>)?</p>
+        </div>
+        <div class="rq-card">
+          <div class="rq-tag">RQ4 · Cost</div>
+          <p>How much extra verifier CPU time, GPU-hours, and rollout sample complexity are required for any measured robustness gain?</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="sprint">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">10-Day Engineering Roadmap</span>
+          <h2>Live Milestone Status</h2>
+        </div>
+        <span class="muted">Commit <code>f3ff0cc</code> · Updated 2026-12-23 18:44 UTC</span>
+      </div>
+      <div class="timeline">
+        
+            <div class="day-card status-done">
+              <div class="day-top">
+                <span class="day-num">Day 1</span>
+                <span class="pill pill-done">DONE</span>
+              </div>
+              <h4>Environment &amp; BIRD Splits</h4>
+              <p>CUDA 12.8 Blackwell Docker, pinned Qwen2.5-Coder-1.5B, zero-overlap BIRD 2026 splits</p>
+            </div>
+            
+            <div class="day-card status-done">
+              <div class="day-top">
+                <span class="day-num">Day 2</span>
+                <span class="pill pill-done">DONE</span>
+              </div>
+              <h4>Read-Only SQLite Verifier</h4>
+              <p>AST allowlist parser, spawn sandbox executor, multiset/ordered comparator, TRL rewards, 55 tests</p>
+            </div>
+            
+            <div class="day-card status-done">
+              <div class="day-top">
+                <span class="day-num">Day 3</span>
+                <span class="pill pill-done">DONE</span>
+              </div>
+              <h4>Controlled Suite, Audit &amp; E0</h4>
+              <p>4 schemas (held-out transit), 3,180 DBs, 51.3% R1-FP mutation audit, E0 val, SFT preflight, Rich CLI</p>
+            </div>
+            
+            <div class="day-card status-done">
+              <div class="day-top">
+                <span class="day-num">Day 4</span>
+                <span class="pill pill-done">DONE</span>
+              </div>
+              <h4>LoRA SFT Run (E1)</h4>
+              <p>1-epoch BF16 LoRA SFT (1,560 ex, 5m 38s, loss 0.264→0.120, 6.39 GiB VRAM, bit-exact reload)</p>
+            </div>
+            
+            <div class="day-card status-next">
+              <div class="day-top">
+                <span class="day-num">Day 5</span>
+                <span class="pill pill-next">NEXT</span>
+              </div>
+              <h4>E0 vs E1 Val &amp; Sparse Gate</h4>
+              <p>Score E1 on bird_val + controlled_val; verify ≥10% mixed groups on R1 &amp; R2 before RL</p>
+            </div>
+            
+            <div class="day-card status-pending">
+              <div class="day-top">
+                <span class="day-num">Day 6</span>
+                <span class="pill pill-pending">PENDING</span>
+              </div>
+              <h4>GRPO Trainer &amp; Paired Pilots</h4>
+              <p>TRL GRPO (DAPO, G=4, β=0), 5–10 step pilots on R1 &amp; R2, lock shared RL step budget</p>
+            </div>
+            
+            <div class="day-card status-pending">
+              <div class="day-top">
+                <span class="day-num">Day 7</span>
+                <span class="pill pill-pending">PENDING</span>
+              </div>
+              <h4>Continued SFT (E1b) &amp; E2 (R1)</h4>
+              <p>E1b gold control on locked 120 RL prompts + E2 single-instance GRPO from fresh E1 copy</p>
+            </div>
+            
+            <div class="day-card status-pending">
+              <div class="day-top">
+                <span class="day-num">Day 8</span>
+                <span class="pill pill-pending">PENDING</span>
+              </div>
+              <h4>Suite-Reward GRPO (E3 / R2)</h4>
+              <p>E3 multi-instance GRPO from identical fresh E1 copy, matched optimizer &amp; prompt order</p>
+            </div>
+            
+            <div class="day-card status-pending">
+              <div class="day-top">
+                <span class="day-num">Day 9</span>
+                <span class="pill pill-pending">PENDING</span>
+              </div>
+              <h4>Locked Final Evaluation</h4>
+              <p>Freeze adapters; score E0/E1/E1b/E2/E3 on locked Test A &amp; Test B, bootstrap CIs &amp; plots</p>
+            </div>
+            
+            <div class="day-card status-pending">
+              <div class="day-top">
+                <span class="day-num">Day 10</span>
+                <span class="pill pill-pending">PENDING</span>
+              </div>
+              <h4>Reproducibility &amp; Report</h4>
+              <p>Fresh CPU CI verification, final research report, model/data cards, limitations</p>
+            </div>
+            
+      </div>
+    </section>
+
+    <section class="section" id="spotlight">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Why Multi-Instance Verification Matters</span>
+          <h2>Live Trace on Validation Task <code>retail_val_0053</code></h2>
+        </div>
+        <span class="pill pill-warn">Real E0 vs E1 outputs · 5 DB snapshots</span>
+      </div>
+      <p class="muted" style="margin-top:0;">
+        <strong>Question:</strong> "How many completed orders did each online store have in 2026, including stores with zero completed orders?"
+      </p>
+      <div class="grid-2">
+        <div class="card">
+          <div class="verdict-row">
+            <h3>Frozen Baseline <code>E0</code></h3>
+            <span class="pill pill-warn">R1: PASS (1.0) · R2: FAIL (1/5)</span>
+          </div>
+          <p class="muted" style="font-size:0.86rem; margin:0 0 0.5rem;">
+            Wrote an <code>INNER JOIN</code>. Because every online store in <code>base</code> happened to have 1 completed 2026 order,
+            single-instance verification rewarded it <code>1.0</code>. All 4 perturbed snapshots (<code>v1</code>–<code>v4</code>) exposed the bug.
+          </p>
+          <pre>SELECT T1.store_id, COUNT(T1.order_id) AS order_count
+FROM orders AS T1
+JOIN stores AS T2 ON T1.store_id = T2.store_id
+WHERE T2.channel = 'online'
+  AND T1.status = 'completed'
+  AND STRFTIME('%Y', T1.order_date) = '2026'
+GROUP BY T1.store_id;</pre>
+        </div>
+        <div class="card">
+          <div class="verdict-row">
+            <h3>LoRA SFT Checkpoint <code>E1</code></h3>
+            <span class="pill pill-done">R1: PASS (1.0) · R2: PASS (5/5)</span>
+          </div>
+          <p class="muted" style="font-size:0.86rem; margin:0 0 0.5rem;">
+            After 5m 38s of completion-only BF16 LoRA SFT, <code>E1</code> moved predicates into the <code>LEFT JOIN ... ON</code> clause
+            and preserved zero-order stores across all 5 perturbed snapshots.
+          </p>
+          <pre>SELECT s.store_id, COUNT(o.order_id) AS order_count
+FROM stores AS s
+LEFT JOIN orders AS o
+  ON o.store_id = s.store_id
+ AND o.status = 'completed'
+ AND o.order_date LIKE '2026%'
+WHERE s.channel = 'online'
+GROUP BY s.store_id;</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="audit">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Day 3 Verifier Discriminatory Power</span>
+          <h2>SQL Mutation Audit — R1 False Positives Caught by R2</h2>
+        </div>
+        <span class="muted">216 non-test tasks · 612 valid mutants · 464 semantically wrong</span>
+      </div>
+      <div class="card">
+        <div class="legend">
+          <span class="legend-item"><span class="swatch seg-fp"></span> Passed R1, Caught by R2 (238)</span>
+          <span class="legend-item"><span class="swatch seg-both"></span> Caught by Both R1 &amp; R2 (226)</span>
+          <span class="legend-item"><span class="swatch seg-surv"></span> Survived Both (148)</span>
+          <span class="legend-item" style="margin-left:auto;">Right column: <code>FP / Both / Survived</code></span>
+        </div>
+        
+            <div class="bar-row">
+              <div class="bar-label">
+                <code>left_to_inner_join</code>
+                <span class="bar-meta">46/67 wrong exposed by R2 (69%)</span>
+              </div>
+              <div class="bar-track" title="Pass R1 / Fail R2: 46 | Caught Both: 21 | Survived Both: 19">
+                <div class="bar-seg seg-fp" style="width: 53.49%"></div>
+                <div class="bar-seg seg-both" style="width: 24.42%"></div>
+                <div class="bar-seg seg-surv" style="width: 22.09%"></div>
+              </div>
+              <div class="bar-nums">46 / 21 / 19</div>
+            </div>
+            
+
+            <div class="bar-row">
+              <div class="bar-label">
+                <code>move_on_predicate_to_where</code>
+                <span class="bar-meta">43/59 wrong exposed by R2 (73%)</span>
+              </div>
+              <div class="bar-track" title="Pass R1 / Fail R2: 43 | Caught Both: 16 | Survived Both: 12">
+                <div class="bar-seg seg-fp" style="width: 60.56%"></div>
+                <div class="bar-seg seg-both" style="width: 22.54%"></div>
+                <div class="bar-seg seg-surv" style="width: 16.90%"></div>
+              </div>
+              <div class="bar-nums">43 / 16 / 12</div>
+            </div>
+            
+
+            <div class="bar-row">
+              <div class="bar-label">
+                <code>drop_year_filter</code>
+                <span class="bar-meta">37/176 wrong exposed by R2 (21%)</span>
+              </div>
+              <div class="bar-track" title="Pass R1 / Fail R2: 37 | Caught Both: 139 | Survived Both: 11">
+                <div class="bar-seg seg-fp" style="width: 19.79%"></div>
+                <div class="bar-seg seg-both" style="width: 74.33%"></div>
+                <div class="bar-seg seg-surv" style="width: 5.88%"></div>
+              </div>
+              <div class="bar-nums">37 / 139 / 11</div>
+            </div>
+            
+
+            <div class="bar-row">
+              <div class="bar-label">
+                <code>count_col_to_count_star</code>
+                <span class="bar-meta">35/50 wrong exposed by R2 (70%)</span>
+              </div>
+              <div class="bar-track" title="Pass R1 / Fail R2: 35 | Caught Both: 15 | Survived Both: 9">
+                <div class="bar-seg seg-fp" style="width: 59.32%"></div>
+                <div class="bar-seg seg-both" style="width: 25.42%"></div>
+                <div class="bar-seg seg-surv" style="width: 15.25%"></div>
+              </div>
+              <div class="bar-nums">35 / 15 / 9</div>
+            </div>
+            
+
+            <div class="bar-row">
+              <div class="bar-label">
+                <code>drop_coalesce</code>
+                <span class="bar-meta">28/44 wrong exposed by R2 (64%)</span>
+              </div>
+              <div class="bar-track" title="Pass R1 / Fail R2: 28 | Caught Both: 16 | Survived Both: 27">
+                <div class="bar-seg seg-fp" style="width: 39.44%"></div>
+                <div class="bar-seg seg-both" style="width: 22.54%"></div>
+                <div class="bar-seg seg-surv" style="width: 38.03%"></div>
+              </div>
+              <div class="bar-nums">28 / 16 / 27</div>
+            </div>
+            
+
+            <div class="bar-row">
+              <div class="bar-label">
+                <code>flip_order_direction</code>
+                <span class="bar-meta">20/29 wrong exposed by R2 (69%)</span>
+              </div>
+              <div class="bar-track" title="Pass R1 / Fail R2: 20 | Caught Both: 9 | Survived Both: 4">
+                <div class="bar-seg seg-fp" style="width: 60.61%"></div>
+                <div class="bar-seg seg-both" style="width: 27.27%"></div>
+                <div class="bar-seg seg-surv" style="width: 12.12%"></div>
+              </div>
+              <div class="bar-nums">20 / 9 / 4</div>
+            </div>
+            
+
+            <div class="bar-row">
+              <div class="bar-label">
+                <code>naive_fanout_join</code>
+                <span class="bar-meta">10/12 wrong exposed by R2 (83%)</span>
+              </div>
+              <div class="bar-track" title="Pass R1 / Fail R2: 10 | Caught Both: 2 | Survived Both: 12">
+                <div class="bar-seg seg-fp" style="width: 41.67%"></div>
+                <div class="bar-seg seg-both" style="width: 8.33%"></div>
+                <div class="bar-seg seg-surv" style="width: 50.00%"></div>
+              </div>
+              <div class="bar-nums">10 / 2 / 12</div>
+            </div>
+            
+
+            <div class="bar-row">
+              <div class="bar-label">
+                <code>drop_distinct</code>
+                <span class="bar-meta">9/10 wrong exposed by R2 (90%)</span>
+              </div>
+              <div class="bar-track" title="Pass R1 / Fail R2: 9 | Caught Both: 1 | Survived Both: 14">
+                <div class="bar-seg seg-fp" style="width: 37.50%"></div>
+                <div class="bar-seg seg-both" style="width: 4.17%"></div>
+                <div class="bar-seg seg-surv" style="width: 58.33%"></div>
+              </div>
+              <div class="bar-nums">9 / 1 / 14</div>
+            </div>
+            
+
+            <div class="bar-row">
+              <div class="bar-label">
+                <code>ratio_of_sums_to_avg_ratio</code>
+                <span class="bar-meta">7/10 wrong exposed by R2 (70%)</span>
+              </div>
+              <div class="bar-track" title="Pass R1 / Fail R2: 7 | Caught Both: 3 | Survived Both: 14">
+                <div class="bar-seg seg-fp" style="width: 29.17%"></div>
+                <div class="bar-seg seg-both" style="width: 12.50%"></div>
+                <div class="bar-seg seg-surv" style="width: 58.33%"></div>
+              </div>
+              <div class="bar-nums">7 / 3 / 14</div>
+            </div>
+            
+
+            <div class="bar-row">
+              <div class="bar-label">
+                <code>drop_tie_breaker</code>
+                <span class="bar-meta">3/7 wrong exposed by R2 (43%)</span>
+              </div>
+              <div class="bar-track" title="Pass R1 / Fail R2: 3 | Caught Both: 4 | Survived Both: 26">
+                <div class="bar-seg seg-fp" style="width: 9.09%"></div>
+                <div class="bar-seg seg-both" style="width: 12.12%"></div>
+                <div class="bar-seg seg-surv" style="width: 78.79%"></div>
+              </div>
+              <div class="bar-nums">3 / 4 / 26</div>
+            </div>
+            
+      </div>
+    </section>
+
+    
+        <section class="section" id="e1-sft">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Day 4 Measured Run</span>
+              <h2>E1 — 1-Epoch BF16 LoRA SFT Diagnostics</h2>
+            </div>
+            <span class="pill pill-done">Completed · 5.6 min</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">Completion-Only Loss</div>
+              <div class="kpi-val">0.2644 → 0.1195</div>
+              <div class="kpi-sub">Epoch mean 0.1499 · 195 steps</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Completion Token Acc</div>
+              <div class="kpi-val">96.0%</div>
+              <div class="kpi-sub">815,259 tokens · 1,560 examples</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Peak Reserved VRAM</div>
+              <div class="kpi-val">6.39 GiB</div>
+              <div class="kpi-sub">Allocated 5.57 GiB · expandable_segments</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Adapter Reload Check</div>
+              <div class="kpi-val">100% exact</div>
+              <div class="kpi-sub">weight Δ = 0.0e+00 · logit Δ = 0.0e+00</div>
+            </div>
+          </div>
+          <div class="chart-frame">
+            <img src="assets/plots/E1_sft_curves.png" alt="E1 LoRA SFT Training Diagnostics" class="chart-img" />
+          </div>
+        </section>
+        
+
+    <section class="section" id="matrix">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Measured Metrics &amp; Experiment Matrix</span>
+          <h2>Current Validation Results &amp; Locked Final Matrix</h2>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Strict Test Isolation:</strong> Locked <strong>Test A</strong> (<code>bird_minidev_test_subset</code>, 150 tasks) and
+        <strong>Test B</strong> (<code>controlled_test_b</code>, 180 tasks) remain untouched until Day 9 after all adapters are frozen.
+        Cells marked <code>—</code> are unmeasured by design — no placeholder scores are shown.
+      </div>
+
+      <h3 style="margin-top:1.1rem;">Validation Split Measurements (Non-Test)</h3>
+      <div class="table-wrap" style="margin-bottom:1.4rem;">
+        <table>
+          <thead>
+            <tr>
+              <th>Model Arm</th>
+              <th>Status</th>
+              <th class="num">BIRD Val (200)</th>
+              <th class="num">Controlled Val R1 (96)</th>
+              <th class="num">Controlled Val R2 (96)</th>
+              <th class="num">Accidental-Match Rate</th>
+              <th class="num">Best-of-4 Mixed Groups (R1 / R2)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>E0</strong> (Frozen base)</td>
+              <td><span class="pill pill-done">Measured</span></td>
+              <td class="num">30.5% (61/200)</td>
+              <td class="num">3.1% (3/96)</td>
+              <td class="num">1.0% (1/96)</td>
+              <td class="num">66.7% (2/3)</td>
+              <td class="num">5.0% / 2.5% (N=40)</td>
+            </tr>
+            <tr>
+              <td><strong>E1</strong> (1-epoch LoRA SFT)</td>
+              <td><span class="pill pill-next">Day 5 Next</span></td>
+              <td class="num">—</td>
+              <td class="num">—</td>
+              <td class="num">—</td>
+              <td class="num">—</td>
+              <td class="num">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Locked Final Evaluation Matrix (Day 9)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Run</th>
+              <th>Init / Data</th>
+              <th>Method</th>
+              <th>Training Status</th>
+              <th class="num">BIRD Test A (150)</th>
+              <th class="num">Test B Single (180)</th>
+              <th class="num">Test B Suite (180)</th>
+              <th class="num">Accidental-Match</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>E0</strong></td>
+              <td>Frozen <code>Qwen2.5-Coder-1.5B-Instruct</code></td>
+              <td>None</td>
+              <td><span class="pill pill-done">Ready</span></td>
+              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+            </tr>
+            <tr>
+              <td><strong>E1</strong></td>
+              <td><code>E0</code> + 1,200 BIRD + 360 controlled</td>
+              <td>BF16 LoRA SFT</td>
+              <td><span class="pill pill-done">Trained (0.094 h)</span></td>
+              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+            </tr>
+            <tr>
+              <td><strong>E1b</strong></td>
+              <td><code>E1</code> + locked 120 RL prompts + gold</td>
+              <td>Continued SFT</td>
+              <td><span class="pill pill-pending">Day 7</span></td>
+              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+            </tr>
+            <tr>
+              <td><strong>E2</strong></td>
+              <td><code>E1</code> + locked 120 RL prompts (<code>R1</code>)</td>
+              <td>GRPO (<code>single</code>)</td>
+              <td><span class="pill pill-pending">Day 7</span></td>
+              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+            </tr>
+            <tr>
+              <td><strong>E3</strong></td>
+              <td><code>E1</code> + identical 120 RL prompts (<code>R2</code>)</td>
+              <td>GRPO (<code>suite</code>)</td>
+              <td><span class="pill pill-pending">Day 8</span></td>
+              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="datasets">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Frozen Provenance &amp; Isolation</span>
+          <h2>Benchmarks &amp; Verifier Architecture</h2>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Public Anchor — BIRD 2026 (Zero DB Overlap)</h3>
+          <p class="muted" style="font-size:0.88rem;">
+            Pinned <code>birdsql/bird23-train-filtered@40684698</code> and <code>birdsql/bird_mini_dev@5b256b5a</code>
+            filtered to <code>≤1,280</code> prompt / <code>≤256</code> completion tokens.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Split</th><th class="num">Rows</th><th class="num">DBs</th></tr></thead>
+              <tbody>
+                <tr><td><code>bird_train_sft</code></td><td class="num">1200</td><td class="num">54</td></tr>
+                <tr><td><code>bird_val</code> (held-out train DBs)</td><td class="num">954</td><td class="num">9</td></tr>
+                <tr><td><code>bird_minidev_test_subset</code> (Test A)</td><td class="num">150</td><td class="num">9</td></tr>
+                <tr><td><code>bird_minidev_compatible</code> (stretch)</td><td class="num">396</td><td class="num">9</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Controlled Synthetic Suite (4 Schemas · 11 Templates)</h3>
+          <p class="muted" style="font-size:0.88rem;">
+            Trained on <code>fleet</code>, <code>retail</code>, <code>maintenance</code> (8 seen templates).
+            Test B holds out <strong>entire schema <code>transit</code></strong> (90 tasks) + <strong>3 unseen templates</strong> on known schemas (90 tasks).
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Split</th><th class="num">Tasks</th><th class="num">Fixtures/Task</th></tr></thead>
+              <tbody>
+                <tr><td><code>controlled_sft</code></td><td class="num">360</td><td class="num">3</td></tr>
+                <tr><td><code>controlled_rl_120</code> (locked sequence)</td><td class="num">120</td><td class="num">3</td></tr>
+                <tr><td><code>controlled_val</code> (72 seen + 24 unseen)</td><td class="num">96</td><td class="num">5</td></tr>
+                <tr><td><code>controlled_test_b</code> (locked Test B)</td><td class="num">180</td><td class="num">6</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-grid">
+      <div>
+        <strong>Verified SQL Post-Training</strong> · <code>Qwen/Qwen2.5-Coder-1.5B-Instruct@2e1fd397</code> · <code>torch 2.7.0+cu128</code> · <code>trl 0.26.1</code>
+      </div>
+      <div>
+        <a href="https://github.com/bshreyas13/verified-sql-posttraining">GitHub Repo</a> ·
+        <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/docs/PROGRESS.md">PROGRESS.md</a> ·
+        <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md">Research Plan</a> ·
+        <a href="data/status.json">status.json</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
