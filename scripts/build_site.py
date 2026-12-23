@@ -735,6 +735,51 @@ def build_site() -> None:
       color: #fef3c7;
       margin-bottom: 1rem;
     }}
+    .legend-grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+    }}
+    .def-list {{
+      margin: 0.4rem 0 0;
+      padding: 0;
+      list-style: none;
+    }}
+    .def-list li {{
+      display: grid;
+      grid-template-columns: 112px 1fr;
+      gap: 0.6rem;
+      padding: 0.42rem 0;
+      border-bottom: 1px solid rgba(38, 51, 84, 0.45);
+      font-size: 0.85rem;
+      align-items: baseline;
+    }}
+    .def-list li:last-child {{ border-bottom: none; }}
+    .def-term {{
+      font-weight: 700;
+      color: var(--text);
+    }}
+    .def-desc {{
+      color: var(--muted);
+    }}
+    .mini-legend {{
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0.65rem 0.9rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem 1.2rem;
+    }}
+    .mini-legend strong {{ color: var(--text); }}
+    abbr[title] {{
+      text-decoration: underline dotted rgba(147, 164, 195, 0.65);
+      text-underline-offset: 3px;
+      cursor: help;
+    }}
     .verdict-row {{
       display: flex;
       align-items: center;
@@ -765,6 +810,7 @@ def build_site() -> None:
       </div>
       <div class="nav-links">
         <a href="#overview">Overview</a>
+        <a href="#legend">Legend</a>
         <a href="#sprint">Sprint Status</a>
         <a href="#spotlight">Live Example</a>
         <a href="#audit">Mutation Audit</a>
@@ -804,9 +850,9 @@ def build_site() -> None:
           <div class="progress-bar"><div class="progress-fill" style="width: {max(gpu_budget_pct, 2.0):.1f}%"></div></div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">Mutation Audit (R1 FP Exposed)</div>
+          <div class="kpi-label">Mutation Audit (<abbr title="Single-instance reward R1 False Positive exposed by multi-instance suite reward R2">R1 FP Exposed</abbr>)</div>
           <div class="kpi-val">{_pct(fp_wrong_rate)}</div>
-          <div class="kpi-sub">{fp_muts} / {wrong_muts} wrong mutants fooled R1, caught by R2</div>
+          <div class="kpi-sub">{fp_muts} / {wrong_muts} wrong mutants fooled <abbr title="Single-instance execution reward on base DB snapshot">R1</abbr>, caught by <abbr title="Multi-instance suite reward across all perturbed DB snapshots">R2</abbr></div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Synthetic Suite Scale</div>
@@ -843,6 +889,49 @@ def build_site() -> None:
       </div>
     </section>
 
+    <section class="section" id="legend">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Notation &amp; Definitions</span>
+          <h2>Glossary &amp; Symbol Legend</h2>
+        </div>
+        <span class="muted">Hover any dotted symbol anywhere on this page for a quick reminder</span>
+      </div>
+      <div class="legend-grid">
+        <div class="card">
+          <h3>Verifier Rewards &amp; Snapshots</h3>
+          <ul class="def-list">
+            <li><span class="def-term"><code>M(q, d)</code></span><span class="def-desc">Binary match (<code>1</code> or <code>0</code>): candidate SQL <code>q</code> parses as read-only SELECT/CTE, executes safely on DB instance <code>d</code>, and matches gold output under the task contract.</span></li>
+            <li><span class="def-term"><code>R1</code></span><span class="def-desc"><strong>Single-instance reward:</strong> <code>M(q, d₀)</code> — checks only the base database snapshot (<code>base</code>).</span></li>
+            <li><span class="def-term"><code>R2</code></span><span class="def-desc"><strong>Multi-instance suite reward:</strong> <code>min(M(q, d₀), …, M(q, dₖ))</code> — returns <code>1</code> only if the query matches <em>every</em> schema-preserving perturbed snapshot (<code>base</code> + <code>v1…vₖ</code>).</span></li>
+            <li><span class="def-term"><code>R3</code></span><span class="def-desc"><strong>Optional dense reward:</strong> mean pass fraction across snapshots (stretch ablation only).</span></li>
+            <li><span class="def-term"><code>base, v1–v4</code></span><span class="def-desc">Constraint-valid DB snapshots sharing one identical schema &amp; question; variants inject zero-match parents, 1-to-many fan-out, NULLs, skewed weights, and ties.</span></li>
+            <li><span class="def-term"><code>FP / Accidental Match</code></span><span class="def-desc"><strong>R1 False Positive:</strong> a semantically wrong query that passes <code>R1</code> on <code>base</code> (<code>1.0</code>) but fails ≥1 variant under <code>R2</code> (<code>0.0</code>). Rate = <code>|pass R1 ∧ fail R2| / |pass R1|</code>.</span></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Experimental Model Arms</h3>
+          <ul class="def-list">
+            <li><span class="def-term"><code>E0</code></span><span class="def-desc"><strong>Frozen baseline:</strong> off-the-shelf <code>Qwen2.5-Coder-1.5B-Instruct</code> with no fine-tuning.</span></li>
+            <li><span class="def-term"><code>E1</code></span><span class="def-desc"><strong>Initial SFT:</strong> 1-epoch BF16 LoRA SFT on 1,560 demos (1,200 BIRD + 360 controlled). Shared starting checkpoint for <code>E1b</code>, <code>E2</code>, and <code>E3</code>.</span></li>
+            <li><span class="def-term"><code>E1b</code></span><span class="def-desc"><strong>Continued-SFT control:</strong> additional SFT from <code>E1</code> on the exact 120 locked RL prompts + their gold SQL (isolates RL effect from extra task exposure).</span></li>
+            <li><span class="def-term"><code>E2</code></span><span class="def-desc"><strong>Conventional RLVR:</strong> GRPO from a fresh copy of <code>E1</code> trained with single-instance reward <code>R1</code>.</span></li>
+            <li><span class="def-term"><code>E3</code></span><span class="def-desc"><strong>Verifier-aware RLVR (primary):</strong> GRPO from an identical fresh copy of <code>E1</code> trained with multi-instance suite reward <code>R2</code> under matched prompt order &amp; budget.</span></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Training, RL &amp; Evaluation Terms</h3>
+          <ul class="def-list">
+            <li><span class="def-term"><code>SFT / LoRA</code></span><span class="def-desc">Supervised Fine-Tuning with Low-Rank Adaptation (<code>r=16, α=32</code>, 1.18% trainable params in BF16, completion-only cross-entropy loss).</span></li>
+            <li><span class="def-term"><code>RLVR / GRPO</code></span><span class="def-desc">Reinforcement Learning with Verifiable Rewards using Group Relative Policy Optimization (group-normalized rewards, no learned critic).</span></li>
+            <li><span class="def-term"><code>G=4, β=0, DAPO</code></span><span class="def-desc"><code>G=4</code> sampled SQL rollouts per prompt, <code>β=0</code> KL penalty (no separate reference model in VRAM), token-normalized DAPO clipped loss (<code>ε=0.2</code>).</span></li>
+            <li><span class="def-term"><code>Mixed Groups</code></span><span class="def-desc">Prompts where 4 sampled rollouts contain both passes and failures (nonzero reward variance — required for GRPO to produce a learning gradient).</span></li>
+            <li><span class="def-term"><code>Test A / Test B</code></span><span class="def-desc"><strong>Test A:</strong> locked BIRD Mini-Dev 2026 (150 tasks, public anchor). <strong>Test B:</strong> locked controlled suite (180 tasks: 90 held-out <code>transit</code> schema + 90 unseen templates, 6 DBs/task).</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
     <section class="section" id="sprint">
       <div class="section-head">
         <div>
@@ -864,11 +953,22 @@ def build_site() -> None:
         </div>
         <span class="pill pill-warn">Real E0 vs E1 outputs · 5 DB snapshots</span>
       </div>
+      <div class="mini-legend">
+        <span><strong>R1:</strong> Single-instance reward (base DB only)</span>
+        <span><strong>R2:</strong> Multi-instance suite reward (all 5 DBs must match)</span>
+        <span><strong>v1–v4:</strong> Perturbed DB snapshots with zero-order stores, fan-out, NULLs, and scale shifts</span>
+      </div>
       <p class="muted" style="margin-top:0;">
         <strong>Question:</strong> "How many completed orders did each online store have in 2026, including stores with zero completed orders?"
       </p>
       <div class="grid-2">
-        <div class="card">
+        <div class="mini-legend">
+        <span><strong>What this measures:</strong> Known-wrong SQL mutations injected into verified gold queries</span>
+        <span><strong>FP (Amber):</strong> Passed <code>R1</code> (base snapshot) but caught by <code>R2</code> (perturbed suite)</span>
+        <span><strong>Both (Green):</strong> Caught by both <code>R1</code> and <code>R2</code></span>
+        <span><strong>Survived (Slate):</strong> Unexposed or equivalent on all snapshots</span>
+      </div>
+      <div class="card">
           <div class="verdict-row">
             <h3>Frozen Baseline <code>E0</code></h3>
             <span class="pill pill-warn">R1: PASS (1.0) · R2: FAIL (1/5)</span>
@@ -885,7 +985,13 @@ WHERE T2.channel = 'online'
   AND STRFTIME('%Y', T1.order_date) = '2026'
 GROUP BY T1.store_id;</pre>
         </div>
-        <div class="card">
+        <div class="mini-legend">
+        <span><strong>What this measures:</strong> Known-wrong SQL mutations injected into verified gold queries</span>
+        <span><strong>FP (Amber):</strong> Passed <code>R1</code> (base snapshot) but caught by <code>R2</code> (perturbed suite)</span>
+        <span><strong>Both (Green):</strong> Caught by both <code>R1</code> and <code>R2</code></span>
+        <span><strong>Survived (Slate):</strong> Unexposed or equivalent on all snapshots</span>
+      </div>
+      <div class="card">
           <div class="verdict-row">
             <h3>LoRA SFT Checkpoint <code>E1</code></h3>
             <span class="pill pill-done">R1: PASS (1.0) · R2: PASS (5/5)</span>
@@ -913,6 +1019,12 @@ GROUP BY s.store_id;</pre>
           <h2>SQL Mutation Audit — R1 False Positives Caught by R2</h2>
         </div>
         <span class="muted">216 non-test tasks · 612 valid mutants · 464 semantically wrong</span>
+      </div>
+      <div class="mini-legend">
+        <span><strong>What this measures:</strong> Known-wrong SQL mutations injected into verified gold queries</span>
+        <span><strong>FP (Amber):</strong> Passed <code>R1</code> (base snapshot) but caught by <code>R2</code> (perturbed suite)</span>
+        <span><strong>Both (Green):</strong> Caught by both <code>R1</code> and <code>R2</code></span>
+        <span><strong>Survived (Slate):</strong> Unexposed or equivalent on all snapshots</span>
       </div>
       <div class="card">
         <div class="legend">
@@ -942,6 +1054,12 @@ GROUP BY s.store_id;</pre>
       </div>
 
       <h3 style="margin-top:1.1rem;">Validation Split Measurements (Non-Test)</h3>
+      <div class="mini-legend">
+        <span><strong>BIRD Val (200):</strong> Single-DB execution accuracy on held-out BIRD train DBs</span>
+        <span><strong>Val R1 / R2 (96):</strong> Controlled validation accuracy on base snapshot (<code>R1</code>) vs all 5 snapshots (<code>R2</code>)</span>
+        <span><strong>Accidental-Match Rate:</strong> Fraction of <code>R1</code> passes that fail <code>R2</code> (<code>FP / R1 passes</code>)</span>
+        <span><strong>Mixed Groups:</strong> Share of prompts (4 rollouts each) with nonzero reward variance (≥10% target before RL)</span>
+      </div>
       <div class="table-wrap" style="margin-bottom:1.4rem;">
         <table>
           <thead>
@@ -1042,7 +1160,13 @@ GROUP BY s.store_id;</pre>
         </div>
       </div>
       <div class="grid-2">
-        <div class="card">
+        <div class="mini-legend">
+        <span><strong>What this measures:</strong> Known-wrong SQL mutations injected into verified gold queries</span>
+        <span><strong>FP (Amber):</strong> Passed <code>R1</code> (base snapshot) but caught by <code>R2</code> (perturbed suite)</span>
+        <span><strong>Both (Green):</strong> Caught by both <code>R1</code> and <code>R2</code></span>
+        <span><strong>Survived (Slate):</strong> Unexposed or equivalent on all snapshots</span>
+      </div>
+      <div class="card">
           <h3>Public Anchor — BIRD 2026 (Zero DB Overlap)</h3>
           <p class="muted" style="font-size:0.88rem;">
             Pinned <code>birdsql/bird23-train-filtered@40684698</code> and <code>birdsql/bird_mini_dev@5b256b5a</code>
@@ -1060,7 +1184,13 @@ GROUP BY s.store_id;</pre>
             </table>
           </div>
         </div>
-        <div class="card">
+        <div class="mini-legend">
+        <span><strong>What this measures:</strong> Known-wrong SQL mutations injected into verified gold queries</span>
+        <span><strong>FP (Amber):</strong> Passed <code>R1</code> (base snapshot) but caught by <code>R2</code> (perturbed suite)</span>
+        <span><strong>Both (Green):</strong> Caught by both <code>R1</code> and <code>R2</code></span>
+        <span><strong>Survived (Slate):</strong> Unexposed or equivalent on all snapshots</span>
+      </div>
+      <div class="card">
           <h3>Controlled Synthetic Suite (4 Schemas · 11 Templates)</h3>
           <p class="muted" style="font-size:0.88rem;">
             Trained on <code>fleet</code>, <code>retail</code>, <code>maintenance</code> (8 seen templates).

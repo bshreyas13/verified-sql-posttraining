@@ -19,6 +19,19 @@ A two-week research-engineering and learning project investigating whether a mor
 - **RQ3 (Reward validity, primary):** Does a multi-instance suite reward (`R2`) reduce accidental correctness compared to a single-instance execution reward (`R1`) under a matched training setup?
 - **RQ4 (Cost):** How much extra verifier compute, GPU time, and training-sample complexity are required?
 
+### Notation & Symbol Legend
+
+| Symbol | Meaning |
+|---|---|
+| `M(q, d)` | Binary match (`1` or `0`): candidate SQL `q` parses as read-only `SELECT`/CTE, executes safely on DB instance `d`, and matches gold output under the task contract. |
+| `R1` | **Single-instance execution reward:** `M(q, d₀)` evaluated only on the base database snapshot (`base`). |
+| `R2` | **Multi-instance suite reward:** `min(M(q, d₀), …, M(q, dₖ))` — `1` iff the query matches *every* schema-preserving perturbed snapshot (`base` + `v1…vₖ`). |
+| `R3` | **Optional dense reward:** mean pass fraction across snapshots (stretch ablation only). |
+| `FP` / Accidental Match | Query passes `R1` (`1.0`) on `base` but fails ≥1 perturbed variant under `R2` (`0.0`). Rate = `|pass R1 ∧ fail R2| / |pass R1|`. |
+| `E0` / `E1` / `E1b` | `E0`: frozen `Qwen2.5-Coder-1.5B-Instruct`; `E1`: 1-epoch BF16 LoRA SFT (1,560 demos); `E1b`: continued SFT control from `E1` on the locked 120 RL prompts + gold SQL. |
+| `E2` / `E3` | Paired GRPO (`G=4`, `β=0`, DAPO) runs from identical fresh copies of `E1` under matched prompt order & budget: `E2` uses `R1`, `E3` uses `R2`. |
+| `Test A` / `Test B` | Locked final benchmarks (untouched until Day 9): **Test A** = BIRD Mini-Dev 2026 (`150` tasks); **Test B** = Controlled suite (`180` tasks: `90` held-out `transit` schema + `90` unseen templates, `6` DBs/task). |
+
 ## Verified Environment
 
 Validated on this workstation (`2026-12-22`):
