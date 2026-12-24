@@ -31,6 +31,10 @@ Hypothesis: single-instance execution rewards may encourage superficially succes
 | Arctic-Text2SQL-R1 [1] | Demonstrates strong SQL post-training with execution-based RL rewards and supervised initialization. | Small compute, matched-budget baseline comparisons, and robustness beyond a single database state. |
 | Zhong, Yu & Klein (2020) [2] | Evaluates SQL semantic correctness with distilled test suites of database instances. | Use a controlled instance suite both as a training reward and as an independently generated evaluation stress test. |
 | Thinking Machines Lab (2026) [3] | Directly studies inaccurate execution rewards; adds bounded semantic checking and rule-based grounding rewards. | Reproduce the underlying false-positive problem at small scale, comparing a simple test-suite verifier rather than claiming the idea of improving rewards is new. |
+| Rai, Singh & Aggarwal (2026, preprint) [19] | **Closest prior work.** Pays the RL reward only if results match on hidden code-generated database copies. In one synthetic schema, a 3.35B model, 60 GRPO steps and 3 seeds, the stricter reward did not improve in-domain accuracy. | Replicate and extend: held-out schema family, continued-SFT control (E1b) and BIRD evaluation. The multi-database reward is not claimed as new. |
+| ReViSQL (2026, preprint) [20] | Uses bounded equivalence checking (VeriEQL) to down-weight execution-matched but non-equivalent queries during RL. Same authors as [3], so not independent confirmation. | Use extra fixtures rather than a formal verifier. |
+| FLEX (2024, preprint) [21]; SpotIt+ (2026, preprint) [22] | Show that single-database execution accuracy can misjudge queries, using an LLM judge and bounded verification respectively. | Report suite accuracy and accidental-match rate; passing a suite is not proof of semantic correctness. |
+| Jin et al. (2026, preprint) [23] | Reports high annotation error rates in BIRD Mini-Dev (measured before the 2026 revision of the dataset). | Treat Test A labels as imperfect and report it separately from the controlled suite. |
 | TrustSQL and PRACTIQ [4,5] | Address abstention, ambiguous requests and unanswerable questions. | Optional follow-on on selective answering; the primary two-week experiment uses answerable questions. |
 | GRPO / DeepSeekMath [6] | Provides the group-relative RL optimization method. | Apply it to a verifiable analytical domain rather than a math benchmark. |
 
@@ -591,6 +595,14 @@ Read the key sections, not all papers cover to cover. The cited work informs thi
 11. Dettmers et al., *QLoRA: Efficient Finetuning of Quantized LLMs*: https://arxiv.org/abs/2305.14314 — low-bit training memory strategy.
 12. Hugging Face TRL GRPO guide: https://huggingface.co/docs/trl/grpo_trainer; PEFT integration: https://huggingface.co/docs/trl/peft_integration — actual trainer configuration, reward APIs and implementation variants. Pin versions and check matching docs before implementation.
 13. NVIDIA NeMo RL GRPO reference: https://docs.nvidia.com/nemo/rl/nightly/about/algorithms/grpo.html — optional later NVIDIA-native implementation comparison; a single-GPU example exists, but prefer one trainer stack for the sprint.
+
+### Related work on semantic correctness (added during Day 9; numbered after the references below to keep existing citations stable)
+
+19. Rai, Singh, Aggarwal, *Single-Database Rewards Are Hackable: Counterfactual Execution for Trustworthy Text-to-SQL RL* (arXiv preprint, 2026): https://arxiv.org/abs/2611.34363
+20. Zhu, Jin, Choi, Kang, *Human-Level Text-to-SQL via Reinforcement Learning on Verified Data, Without Pipeline Engineering* (ReViSQL; arXiv preprint, 2026): https://arxiv.org/abs/2603.20004
+21. Kim et al., *FLEX: Expert-level False-Less EXecution Metric for Reliable Text-to-SQL Benchmark* (arXiv preprint, 2024): https://arxiv.org/abs/2409.19014
+22. Tremante et al., *SpotIt+: Verification-based Text-to-SQL Evaluation with Database Constraints* (arXiv preprint, 2026): https://arxiv.org/abs/2603.04334
+23. Jin, Choi, Zhu, Kang, *Pervasive Annotation Errors Break Text-to-SQL Benchmarks and Leaderboards* (arXiv preprint, 2026): https://arxiv.org/abs/2601.08778
 
 ### Local GPU and container references (checked for planning; pin actual installed versions)
 

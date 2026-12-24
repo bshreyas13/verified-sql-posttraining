@@ -32,6 +32,15 @@ A two-week research-engineering and learning project investigating whether a mor
 | `E2` / `E3` | Paired GRPO (`G=4`, `β=0`, DAPO) runs from identical fresh copies of `E1` under matched prompt order & budget: `E2` uses `R1`, `E3` uses `R2`. |
 | `Test A` / `Test B` | Locked final benchmarks (untouched until Day 9): **Test A** = BIRD Mini-Dev 2026 (`150` tasks); **Test B** = Controlled suite (`180` tasks: `90` held-out `transit` schema + `90` unseen templates, `6` DBs/task). |
 
+## Related Work
+
+Checking SQL against several database instances is not new, and this project is a small-scale replication and extension:
+
+- Zhong, Yu & Klein, [Semantic Evaluation for Text-to-SQL with Distilled Test Suites](https://arxiv.org/abs/2010.02840) (EMNLP 2020): test-suite evaluation.
+- Rai, Singh & Aggarwal, [Single-Database Rewards Are Hackable](https://arxiv.org/abs/2611.34363) (preprint, 2026): the closest prior work, using multi-database execution as a GRPO reward. It found no in-domain accuracy gain in its setting (one synthetic schema, 3.35B model, 60 steps, 3 seeds).
+
+Passing a test suite does not prove semantic equivalence. This study's training runs use a single seed (42), so treat the R1 vs R2 comparison as exploratory. Full reference list: [research plan](docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md).
+
 ## Verified Environment
 
 Validated on this workstation (`2026-12-22`):
