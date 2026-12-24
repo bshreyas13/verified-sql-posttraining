@@ -1,9 +1,9 @@
 # Progress Tracker — Verified SQL Post-Training
 
 **Last updated:** 2026-12-24  
-**Current milestone:** Days 7 & 8 complete (`E1b` continued SFT + matched 120-step `E2` `R1` GRPO & `E3` `R2` GRPO trained, verified bit-exact, and frozen) → **Next: Day 9** (Locked final evaluation on Test A & Test B, paired bootstrap CIs, and final report plots)  
+**Current milestone:** **10/10 Days Complete** — 3-seed matched RL study (`seeds 42, 43, 44`), locked Test A & Test B evaluations, paired bootstrap CIs, all 5 Section 9 figures, final research report + model/data cards, GitHub Pages site, and offline CPU CI verified!  
 **Repository:** `git@github.com:bshreyas13/verified-sql-posttraining.git` (public, `main`)  
-**Latest code commit before tracker:** `85f7186`  
+**Final report:** [RESEARCH_REPORT.md](../reports/RESEARCH_REPORT.md) | [MODEL_CARD.md](../reports/MODEL_CARD.md) | [DATA_CARD.md](../reports/DATA_CARD.md)  
 **Research plan:** [Verified_SQL_Post_Training_Research_and_Learning_Plan.md](Verified_SQL_Post_Training_Research_and_Learning_Plan.md)
 
 ---
@@ -18,10 +18,10 @@ Target: **20.0 GPU-hours** nominal (Section 7.3); hard cap: **30.0 GPU-hours** s
 | E0/E1 validation + sparse-reward oracle sampling | 1.5 | `0.28` (`E0` + `E1` val + `E1` 96×4 gate) | Done (val) |
 | E1 SFT (`1,300–2,000` ex × 1 epoch) | 3.0 | `0.094` (`5m 38s`, `1,560` ex, `195` steps) | Done |
 | E1b continued SFT (`120` locked RL prompts + gold) | 1.0 | `0.008` (`26.9s`, `120` ex, `15` steps) | Done |
-| E2 single-instance GRPO (`R1`, 480 rollouts) | 4.0 | `0.180` (`10m 47s`, `120` steps) | Done |
-| E3 suite GRPO (`R2`, 480 rollouts) | 4.0 | `0.184` (`11m 02s`, `120` steps) | Done |
-| Locked final evaluation (E0/E1/E1b/E2/E3) | 3.0 | — | Next (Day 9) |
-| **Nominal reserved total** | **19.5** | **`~0.90`** | — |
+| E2 single-instance GRPO (`R1`, 480 rollouts × 3 seeds) | 4.0 | `0.56` (`3 × ~11m`, seeds `42/43/44`) | Done |
+| E3 suite GRPO (`R2`, 480 rollouts × 3 seeds) | 4.0 | `0.57` (`3 × ~11m`, seeds `42/43/44`) | Done |
+| Locked final evaluation (9 models × 330 tasks) | 3.0 | `0.68` (`5` seed-42 + `4` replicate arms) | Done |
+| **Nominal reserved total** | **19.5** | **`~2.40`** (`12.3%` of budget) | **Complete** |
 | Contingency / optional replicate seed | ≤ 10.5 | — | Reserved |
 | **Hard constraint** | **30.0** | — | — |
 
@@ -93,31 +93,28 @@ Mapped to Section 11 of the research plan.
 ### Day 8 — `E3` (`R2` Suite GRPO) (`DONE`)
 - [x] Run `E3` (120-step GRPO with `R2` multi-instance suite reward from identical fresh copy of `E1`, verified `120/120` identical prompt order, identical optimizer/schedule/temperature/seed): completed in **`11m 02s` (`0.184` GPU-h — only `+15s` / `+2.3%` over `E2`)**, median `4.57 s/step` (`p95 = 8.94 s`), **`59/120` (`49.2%`) mixed groups** (`24` all-pass / `59` mixed / `37` all-fail), mean `R2` reward **`0.4250`** surging across quartiles (`Q1 0.217 → Q2 0.392 → Q3 0.525 → Q4 0.567`, **`+35.0 pp` / 2.6× gain!**), `96.3%` parse-valid, `85.4%` exec-valid, `2.1%` clipped, **`0` timeouts**, **`957` fixtures checked (`2.03×` `E2`) in `5.00s` verifier CPU (`+0.10s` overhead)**, `3.80 / 4.01 GiB` peak VRAM, bit-exact reload, saved at `checkpoints/E3/final_adapter` ([manifest.json](../artifacts/train/E3/manifest.json), [E3_grpo_curves.png](../artifacts/plots/E3_grpo_curves.png)).
 
-### Day 9 — Locked Final Evaluation & Analysis (`NEXT`)
-- [ ] Freeze all selected adapters before touching Test A / Test B.
-- [ ] Evaluate `E0`, `E1`, `E1b`, `E2`, `E3` on locked Test A (`bird_minidev_test_subset`, 150 tasks; stretch: 396 compatible) and Test B (controlled suite).
-- [ ] Implement `src/verified_sql/evaluation/metrics.py` and `src/verified_sql/analysis/plots.py`.
-- [ ] Compute paired `E3 − E2` delta with task-level bootstrap CIs, accidental-match rates with explicit denominators, failure-category breakdown, and cost-quality plots.
+### Day 9 — Locked Final Evaluation, 3-Seed Replicates & Analysis (`DONE`)
+- [x] Pre-registered 2 additional matched `E2`/`E3` seeds (`43`, `44`) in `artifacts/day6/rl_budget_lock.json` **before** viewing `E2`/`E3` test results; trained & evaluated `E2_s43`, `E3_s43`, `E2_s44`, `E3_s44` sequentially (`56m 18s`).
+- [x] Evaluated all 9 frozen models (`E0`, `E1`, `E1b`, `E2`×3, `E3`×3) once on locked Test A (`bird_minidev_test_subset`, `150` tasks) and Test B (`controlled_test_b`, `180` tasks × `6` DBs/task).
+- [x] Implemented `src/verified_sql/evaluation/metrics.py` (`paired_bootstrap_diff` `B=10,000`, exact two-sided McNemar tests, explicit-denominator accidental-match rates, 3-seed aggregation, qualitative `E3` vs `E2` traces → [final_metrics.json](../artifacts/day9/final_metrics.json)) and `src/verified_sql/analysis/plots.py` (all 5 Section 9 figures in `artifacts/plots/final_fig*.png`) + CPU unit tests (`tests/test_metrics_and_plots.py`).
+- [x] Key locked findings: **`E0 → E1` `+29.4 pp` Test B `R2`** (`0.6% → 30.0%`, `p < 1e-15`); single-DB `R1` overstates `R2` by `~25 pp` across all arms (`44%–48%` FP); **3-seed pooled `E3 − E2` = `-0.37 pp`** (`95% CI [-4.07, +3.33]`, per-seed `+3.33 / -10.00 / +5.56 pp`, null result at 120 steps with `beta=0.0`); BIRD Test A `1.3%–3.3%` (`exec_valid` `40.7% → 58.7%`, zero forgetting).
 
-### Day 10 — Reproducibility & Final Release (`PENDING`)
-- [ ] Fresh container CPU-only `pytest` verification.
-- [ ] Finalize run manifests, research note / report (`reports/`), model card, data card, limitations, and updated `README.md`.
-- [ ] Update this tracker with final measured results and retrospective.
+### Day 10 — Reproducibility & Final Release (`DONE`)
+- [x] Verified **71/71 tests passing** in both GPU container and fresh offline CPU-only CI container (`--network none`).
+- [x] Authored [reports/RESEARCH_REPORT.md](../reports/RESEARCH_REPORT.md), [reports/MODEL_CARD.md](../reports/MODEL_CARD.md), and [reports/DATA_CARD.md](../reports/DATA_CARD.md) with full limitations, denominators, and rerun instructions.
+- [x] Updated `docs/PROGRESS.md`, `README.md`, and rebuilt final GitHub Pages site (`docs/index.html` with all 5 Section 9 figures and 3-seed results).
 
 ---
 
-## Experiment Matrix
+## Experiment Matrix (Locked Test A & Test B — Measured)
 
-Do not fill metrics until measured on locked evaluation runs.
-
-| Run | Init / Data | Method | Status | BIRD Exec Acc (Test A) | Controlled Single (Test B) | Controlled Suite (Test B) | Accidental-Match Rate | GPU-h |
+| Run | Init / Data | Method | Status | BIRD Exec Acc (Test A, N=150) | Controlled Single `R1` (Test B, N=180) | **Controlled Suite `R2` (Test B, Primary)** | Accidental-Match Rate (`FP / R1`) | Cum. Train GPU-h |
 |---|---|---|---|---:|---:|---:|---:|---:|
-| `E0` | Frozen `Qwen2.5-Coder-1.5B-Instruct` | None | Ready (Day 9) | — | — | — | — | `0.000` |
-| `E1` | `E0` + BIRD + controlled SFT | LoRA SFT | Frozen (Day 4) | — | — | — | — | `0.094` |
-| `E1b` | `E1` + locked RL prompts + gold | Continued SFT | Frozen (Day 7) | — | — | — | — | `0.008` |
-| `E2` | `E1` + locked RL prompts (`R1`) | GRPO (`single`) | Frozen (Day 7) | — | — | — | — | `0.180` |
-| `E3` | `E1` + locked RL prompts (`R2`) | GRPO (`suite`) | Frozen (Day 8) | — | — | — | — | `0.184` |
-| `E4` *(stretch)* | `E1` + locked RL prompts (`R3`) | GRPO (`dense`) | Optional | — | — | — | — | — |
+| `E0` | Frozen `Qwen2.5-Coder-1.5B-Instruct` | None | Measured | `1.3%` (`2/150`) | `12.8%` (`23/180`) | **`0.6%`** (`1/180`) | `95.7%` (`22/23`) | `0.000` |
+| `E1` | `E0` + 1,200 BIRD + 360 controlled | LoRA SFT | Measured | `2.0%` (`3/150`) | `57.8%` (`104/180`) | **`30.0%`** (`54/180`) | `48.1%` (`50/104`) | `0.094` |
+| `E1b` | `E1` + locked 120 hard RL + gold | Continued SFT | Measured | `3.3%` (`5/150`) | `54.4%` (`98/180`) | **`30.0%`** (`54/180`) | `44.9%` (`44/98`) | `0.101` |
+| `E2` (3 seeds) | `E1` + locked 120 hard RL (`R1`) | GRPO (`single`) | Measured (`42/43/44`) | `2.2% ± 0.4%` | `52.6% ± 5.4%` | **`29.3% ± 3.1%`** | `44.0% ± 7.3%` | `0.274` / seed |
+| `E3` (3 seeds) | `E1` + locked 120 hard RL (`R2`) | GRPO (`suite`) | Measured (`42/43/44`) | `2.2% ± 0.4%` | `54.8% ± 7.3%` | **`28.9% ± 5.4%`** | `47.6% ± 3.1%` | `0.278` / seed |
 
 ---
 

@@ -542,7 +542,8 @@
         <a href="#day5-gate">Day 5 Gate</a>
         <a href="#day6-pilot">Day 6 Pilot</a>
         <a href="#day78-runs">E1b / E2 / E3</a>
-        <a href="#matrix">Results</a>
+        <a href="#final-results">Final Results</a>
+        <a href="#matrix">Matrix</a>
         <a href="#datasets">Datasets</a>
       </div>
     </div>
@@ -551,8 +552,8 @@
   <main class="wrap">
     <header class="hero" id="overview">
       <div class="badge-row">
-        <span class="pill pill-done">Day 8 Complete (Day 8/10)</span>
-        <span class="pill pill-next">Next: Day 9 — Locked Final Evaluation (Test A &amp; Test B)</span>
+        <span class="pill pill-done">Study Complete (Day 10/10)</span>
+        <span class="pill pill-next">All 10 Days Complete — 3-Seed Locked Results &amp; Final Report Published</span>
         <span class="pill">Qwen2.5-Coder-1.5B-Instruct · BF16 LoRA</span>
         <span class="pill">1× RTX 5070 Ti (16 GB) · Local</span>
       </div>
@@ -566,15 +567,15 @@
       <div class="hero-stats">
         <div class="kpi">
           <div class="kpi-label">Sprint Progress</div>
-          <div class="kpi-val">8 / 10 Days</div>
-          <div class="kpi-sub">68/68 tests passing (GPU + offline CPU)</div>
-          <div class="progress-bar"><div class="progress-fill" style="width: 80%"></div></div>
+          <div class="kpi-val">10 / 10 Days</div>
+          <div class="kpi-sub">71/71 tests passing (GPU + offline CPU)</div>
+          <div class="progress-bar"><div class="progress-fill" style="width: 100%"></div></div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Measured GPU Budget</div>
-          <div class="kpi-val">0.79 / 19.5 h</div>
+          <div class="kpi-val">2.21 / 19.5 h</div>
           <div class="kpi-sub">Hard cap: 30.0 GPU-h sequential</div>
-          <div class="progress-bar"><div class="progress-fill" style="width: 4.0%"></div></div>
+          <div class="progress-bar"><div class="progress-fill" style="width: 11.4%"></div></div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Mutation Audit (<abbr title="Single-instance reward R1 False Positive exposed by multi-instance suite reward R2">R1 FP Exposed</abbr>)</div>
@@ -665,7 +666,7 @@
           <span class="eyebrow">10-Day Engineering Roadmap</span>
           <h2>Live Milestone Status</h2>
         </div>
-        <span class="muted">Commit <code>85f7186</code> · Updated 2026-12-24 02:43 UTC</span>
+        <span class="muted">Commit <code>f9d4195</code> · Updated 2026-12-24 04:15 UTC</span>
       </div>
       <div class="timeline">
         
@@ -741,22 +742,22 @@
               <p>E3 R2 GRPO (11m 02s, +2.3% time for 2.03× fixtures, 49.2% mixed, Q1→Q4 R2 0.217→0.567, +35pp!)</p>
             </div>
             
-            <div class="day-card status-next">
+            <div class="day-card status-done">
               <div class="day-top">
                 <span class="day-num">Day 9</span>
-                <span class="pill pill-next">NEXT</span>
+                <span class="pill pill-done">DONE</span>
               </div>
-              <h4>Locked Final Evaluation</h4>
-              <p>Freeze adapters; score E0/E1/E1b/E2/E3 on locked Test A &amp; Test B, bootstrap CIs &amp; plots</p>
+              <h4>Locked Final Eval (3 Seeds)</h4>
+              <p>Pre-registered seeds 42/43/44; E0→E1 +29.4pp Test B R2; 3-seed E3−E2 = −0.37pp (95% CI [−4.1, +3.3]); 5 Section 9 plots</p>
             </div>
             
-            <div class="day-card status-pending">
+            <div class="day-card status-done">
               <div class="day-top">
                 <span class="day-num">Day 10</span>
-                <span class="pill pill-pending">PENDING</span>
+                <span class="pill pill-done">DONE</span>
               </div>
               <h4>Reproducibility &amp; Report</h4>
-              <p>Fresh CPU CI verification, final research report, model/data cards, limitations</p>
+              <p>71/71 offline CPU &amp; GPU tests passing; final Research Report, Model Card, Data Card &amp; live results site published</p>
             </div>
             
       </div>
@@ -1297,6 +1298,137 @@ GROUP BY s.store_id;</pre>
         </section>
         
 
+    
+        <section class="section" id="final-results">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Days 9 &amp; 10 Locked Final Evaluation (3 Seeds)</span>
+              <h2>Locked Test A &amp; Test B Results — Honest 3-Seed Verdict</h2>
+            </div>
+            <span class="pill pill-done">Evaluated Once · 3 Pre-Registered Seeds (42, 43, 44)</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">RQ1: SFT Gain (E0 → E1)</div>
+              <div class="kpi-val">+29.4 pp</div>
+              <div class="kpi-sub">0.6% → 30.0% Test B R2 (53:0 wins, p &lt; 1e-15)</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">RQ3: 3-Seed Pooled E3 − E2</div>
+              <div class="kpi-val">-0.37 pp</div>
+              <div class="kpi-sub">95% CI [-4.07, +3.33] · null at 120 steps (β=0)</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Test B Single-DB FP Gap</div>
+              <div class="kpi-val">44% – 48% FP</div>
+              <div class="kpi-sub">R1 (~55%) overstates R2 (~30%) by ~25 pp on OOD Test B</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Total 10-Day Compute</div>
+              <div class="kpi-val">2.21 / 19.5 h</div>
+              <div class="kpi-sub">Includes 3 matched RL seeds + 9 locked evals</div>
+            </div>
+          </div>
+
+          <h3>Pre-Registered 3-Seed Replication Table (<code>E2</code> vs <code>E3</code> on Locked Test B, N=180)</h3>
+          <div class="table-wrap" style="margin-bottom:1.25rem;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Seed</th>
+                  <th class="num">E2 Test B R2</th>
+                  <th class="num">E3 Test B R2</th>
+                  <th class="num">Paired E3 − E2</th>
+                  <th class="num">95% Bootstrap CI</th>
+                  <th class="num">Wins (E3:E2) / McNemar</th>
+                  <th class="num">FP Rate (E2 / E3)</th>
+                </tr>
+              </thead>
+              <tbody>
+                
+                    <tr>
+                      <td><strong>Seed 42</strong></td>
+                      <td class="num">27.8% (50/180)</td>
+                      <td class="num">31.1% (56/180)</td>
+                      <td class="num"><strong>+3.33 pp</strong></td>
+                      <td class="num">[-2.2, +8.9] pp</td>
+                      <td class="num">16 : 10 (p=0.3269)</td>
+                      <td class="num">40.5% / 45.6%</td>
+                    </tr>
+                    
+                    <tr>
+                      <td><strong>Seed 43</strong></td>
+                      <td class="num">32.8% (59/180)</td>
+                      <td class="num">22.8% (41/180)</td>
+                      <td class="num"><strong>-10.00 pp</strong></td>
+                      <td class="num">[-16.1, -4.4] pp</td>
+                      <td class="num">6 : 24 (p=0.0014)</td>
+                      <td class="num">39.2% / 51.2%</td>
+                    </tr>
+                    
+                    <tr>
+                      <td><strong>Seed 44</strong></td>
+                      <td class="num">27.2% (49/180)</td>
+                      <td class="num">32.8% (59/180)</td>
+                      <td class="num"><strong>+5.56 pp</strong></td>
+                      <td class="num">[-1.1, +12.2] pp</td>
+                      <td class="num">23 : 13 (p=0.1325)</td>
+                      <td class="num">52.4% / 45.9%</td>
+                    </tr>
+                    
+                <tr style="background:#f8fafc; font-weight:700;">
+                  <td>3-Seed Pooled</td>
+                  <td class="num">29.26% ± 3.06%</td>
+                  <td class="num">28.89% ± 5.36%</td>
+                  <td class="num">-0.37 pp (±8.41)</td>
+                  <td class="num">[-4.07, +3.33] pp</td>
+                  <td class="num">Task-pooled</td>
+                  <td class="num">44.0% / 47.6%</td>
+                </tr>
+                
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card" style="margin-bottom:1rem;">
+            <h3 style="margin-bottom:0.65rem;">Figure 1 — Locked Test A (BIRD Mini-Dev 2026) vs. Test B Suite Accuracy (R2)</h3>
+            <div class="chart-frame" style="padding:0.45rem;"><img src="assets/plots/final_fig1_main_accuracy.png" alt="Figure 1 main accuracy" class="chart-img" /></div>
+          </div>
+
+          <div class="card" style="margin-bottom:1rem;">
+            <h3 style="margin-bottom:0.65rem;">Figure 2 — Single-DB (R1) vs. Multi-DB Suite (R2) Gap &amp; OOD Shift Breakdown</h3>
+            <div class="chart-frame" style="padding:0.45rem;"><img src="assets/plots/final_fig2_single_vs_suite.png" alt="Figure 2 single vs suite" class="chart-img" /></div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:1rem;">
+            <div class="card">
+              <h3 style="margin-bottom:0.65rem;">Figure 3 — Matched GRPO Online Progression vs. Final Test B R2</h3>
+              <div class="chart-frame" style="padding:0.45rem;"><img src="assets/plots/final_fig3_grpo_e2_vs_e3.png" alt="Figure 3 GRPO progression" class="chart-img" /></div>
+            </div>
+            <div class="card">
+              <h3 style="margin-bottom:0.65rem;">Figure 5 — Cost–Quality &amp; Reliability Frontier</h3>
+              <div class="chart-frame" style="padding:0.45rem;"><img src="assets/plots/final_fig5_cost_quality.png" alt="Figure 5 cost quality" class="chart-img" /></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:1rem;">
+            <h3 style="margin-bottom:0.65rem;">Figure 4 — Test B Suite Accuracy (R2) Heatmap by Template Family</h3>
+            <div class="chart-frame" style="padding:0.45rem;"><img src="assets/plots/final_fig4_template_schema_heatmap.png" alt="Figure 4 template heatmap" class="chart-img" /></div>
+          </div>
+
+          <div class="explainer">
+            <h4>How to Read the Final 3-Seed Results &amp; Why Multi-Seed Pre-Registration Mattered</h4>
+            <ul>
+              <li><strong>RQ1 (SFT wins decisively):</strong> 1-epoch BF16 LoRA SFT (<code>E1</code>, 5m 38s) drove a <strong>+29.4 pp</strong> jump on locked Test B <code>R2</code> (<code>0.6% → 30.0%</code>, <code>53:0</code> wins, <code>p &lt; 1e-15</code>) and lifted held-out <code>transit</code> schema accuracy from <code>0.0% → 44.4%</code>.</li>
+              <li><strong>Single-DB false positives stay huge on OOD tasks:</strong> Even after SFT and RL, <code>44%–48%</code> of single-DB passes on Test B failed at least one of the 5 perturbed variants — rising to <code>64%–72%</code> on unseen templates. Multi-instance verification is essential for <em>measuring</em> reliability even when short-horizon RL hasn't closed the gap yet.</li>
+              <li><strong>RQ2 &amp; RQ3 (Honest 3-seed null result at 120 steps):</strong> Although <code>E3</code> surged <code>+35.0 pp</code> on online training reward (Figure 3), online gains did not transfer to OOD Test B beyond <code>E1</code>/<code>E1b</code> (<code>30.0%</code>). Seed 42 (<code>+3.3 pp</code>) and Seed 44 (<code>+5.6 pp</code>) favored <code>E3</code>, while Seed 43 dropped <code>−10.0 pp</code> due to policy drift under <code>β=0</code> (no KL anchor to <code>E1</code>), yielding a 3-seed pooled <code>E3 − E2</code> of <strong><code>−0.37 pp</code> (95% CI <code>[−4.07, +3.33]</code>)</strong>. Pre-registering seeds 43 &amp; 44 <em>before</em> looking at <code>E2</code>/<code>E3</code> test numbers prevented an overclaimed single-seed finding.</li>
+              <li><strong>BIRD Mini-Dev 2026 (Test A):</strong> All 5 1.5B arms scored <code>1.3%–3.3%</code> on the hint-stripped <code>2026</code> subset (114/150 challenging), while SFT lifted executable SQL validity from <code>40.7% → 58.0%</code> and controlled RL caused zero forgetting (<code>2.2%</code> vs <code>2.0%</code>).</li>
+              <li><strong>Full write-up &amp; cards:</strong> Read the complete analysis, qualitative traces, and next ablations (e.g., <code>β &gt; 0</code> KL anchoring &amp; larger RL scale) in <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/reports/RESEARCH_REPORT.md">RESEARCH_REPORT.md</a>, <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/reports/MODEL_CARD.md">MODEL_CARD.md</a>, and <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/reports/DATA_CARD.md">DATA_CARD.md</a>.</li>
+            </ul>
+          </div>
+        </section>
+        
+
     <section class="section" id="matrix">
       <div class="section-head">
         <div>
@@ -1306,9 +1438,8 @@ GROUP BY s.store_id;</pre>
       </div>
 
       <div class="callout">
-        <strong>Strict Test Isolation:</strong> Locked <strong>Test A</strong> (<code>bird_minidev_test_subset</code>, 150 tasks) and
-        <strong>Test B</strong> (<code>controlled_test_b</code>, 180 tasks) remain untouched until Day 9 after all adapters are frozen.
-        Cells marked <code>—</code> are unmeasured by design — no placeholder scores are shown.
+        <strong>Strict Test Isolation Preserved:</strong> Locked <strong>Test A</strong> (<code>bird_minidev_test_subset</code>, 150 tasks) and
+        <strong>Test B</strong> (<code>controlled_test_b</code>, 180 tasks) were evaluated <strong>once</strong> on Day 9 after all adapters were frozen (including pre-registered replicate seeds <code>43</code> and <code>44</code> committed before inspecting <code>E2</code>/<code>E3</code> test outputs). Zero tuning occurred after unlocking Test A/B.
       </div>
 
       <h3 style="margin-top:1.1rem;">Validation Split Measurements (Non-Test)</h3>
@@ -1374,36 +1505,51 @@ GROUP BY s.store_id;</pre>
               <td><strong>E0</strong></td>
               <td>Frozen <code>Qwen2.5-Coder-1.5B-Instruct</code></td>
               <td>None</td>
-              <td><span class="pill pill-done">Ready</span></td>
-              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+              <td><span class="pill pill-done">Measured</span></td>
+              <td class="num">1.3% (2/150)</td>
+              <td class="num">12.8% (23/180)</td>
+              <td class="num"><strong>0.6% (1/180)</strong></td>
+              <td class="num">95.7% (22/23)</td>
             </tr>
             <tr>
               <td><strong>E1</strong></td>
               <td><code>E0</code> + 1,200 BIRD + 360 controlled</td>
               <td>BF16 LoRA SFT</td>
-              <td><span class="pill pill-done">Trained (0.094 h)</span></td>
-              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+              <td><span class="pill pill-done">Measured (0.094 h)</span></td>
+              <td class="num">2.0% (3/150)</td>
+              <td class="num">57.8% (104/180)</td>
+              <td class="num"><strong>30.0% (54/180)</strong></td>
+              <td class="num">48.1% (50/104)</td>
             </tr>
             <tr>
               <td><strong>E1b</strong></td>
-              <td><code>E1</code> + locked 120 RL prompts + gold</td>
+              <td><code>E1</code> + locked 120 hard RL + gold</td>
               <td>Continued SFT</td>
-              <td><span class="pill pill-done">Frozen (0.007 h)</span></td>
-              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+              <td><span class="pill pill-done">Measured (0.008 h)</span></td>
+              <td class="num">3.3% (5/150)</td>
+              <td class="num">54.4% (98/180)</td>
+              <td class="num"><strong>30.0% (54/180)</strong></td>
+              <td class="num">44.9% (44/98)</td>
             </tr>
             <tr>
-              <td><strong>E2</strong></td>
-              <td><code>E1</code> + locked 120 RL prompts (<code>R1</code>)</td>
+              <td><strong>E2</strong> <em>(3 seeds)</em></td>
+              <td><code>E1</code> + locked 120 hard RL (<code>R1</code>)</td>
               <td>GRPO (<code>single</code>)</td>
-              <td><span class="pill pill-done">Frozen (0.180 h)</span></td>
-              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+              <td><span class="pill pill-done">Measured (3 seeds)</span></td>
+              <td class="num">2.2% ± 0.4%</td>
+              <td class="num">52.6% ± 5.4%</td>
+              <td class="num"><strong>29.3% ± 3.1%</strong></td>
+              <td class="num">44.0% ± 7.3%</td>
             </tr>
             <tr>
-              <td><strong>E3</strong></td>
-              <td><code>E1</code> + identical 120 RL prompts (<code>R2</code>)</td>
+              <td><strong>E3</strong> <em>(3 seeds)</em></td>
+              <td><code>E1</code> + identical 120 hard RL (<code>R2</code>)</td>
               <td>GRPO (<code>suite</code>)</td>
-              <td><span class="pill pill-done">Frozen (0.184 h)</span></td>
-              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+              <td><span class="pill pill-done">Measured (3 seeds)</span></td>
+              <td class="num">2.2% ± 0.4%</td>
+              <td class="num">54.8% ± 7.3%</td>
+              <td class="num"><strong>28.9% ± 5.4%</strong></td>
+              <td class="num">47.6% ± 3.1%</td>
             </tr>
           </tbody>
         </table>

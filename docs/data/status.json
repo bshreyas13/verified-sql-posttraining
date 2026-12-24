@@ -1,17 +1,26 @@
 {
-  "generated_at_utc": "2026-12-24 02:43 UTC",
-  "git_commit": "85f7186",
-  "day_completed": 8,
-  "milestone_badge": "Day 8 Complete",
-  "next_milestone": "Next: Day 9 \u2014 Locked Final Evaluation (Test A & Test B)",
-  "gpu_hours_measured": 0.787,
+  "generated_at_utc": "2026-12-24 04:15 UTC",
+  "git_commit": "f9d4195",
+  "day_completed": 10,
+  "milestone_badge": "Study Complete",
+  "next_milestone": "All 10 Days Complete \u2014 3-Seed Locked Results & Final Report Published",
+  "gpu_hours_measured": 2.214,
   "gpu_hours_nominal_budget": 19.5,
   "plots": [
     "E1_sft_curves.png",
     "E1b_sft_curves.png",
     "E2_grpo_curves.png",
+    "E2_s43_grpo_curves.png",
+    "E2_s44_grpo_curves.png",
     "E3_grpo_curves.png",
+    "E3_s43_grpo_curves.png",
+    "E3_s44_grpo_curves.png",
     "day5_e0_vs_e1_val.png",
+    "final_fig1_main_accuracy.png",
+    "final_fig2_single_vs_suite.png",
+    "final_fig3_grpo_e2_vs_e3.png",
+    "final_fig4_template_schema_heatmap.png",
+    "final_fig5_cost_quality.png",
     "pilot_R1_grpo_curves.png",
     "pilot_R1_resume_grpo_curves.png",
     "pilot_R2_grpo_curves.png",
@@ -495,6 +504,23 @@
       "R1_E2": 8.5,
       "R2_E3": 9.4
     },
+    "multiseed_preregistration": {
+      "registered_before_inspecting_e2_e3_test_results": true,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "arms_replicated": [
+        "E2",
+        "E3"
+      ],
+      "shared_init_adapter": "checkpoints/E1/final_adapter",
+      "dataset_path": "data/processed/controlled/controlled_rl_hard_120.jsonl",
+      "steps_per_run": 120,
+      "estimated_extra_gpu_hours_total": 0.9,
+      "rationale": "Total spend through Day 8 is ~0.90 of 19.5 nominal GPU-h; running two additional matched E2/E3 seeds (43, 44) before viewing E2/E3 test scores eliminates single-seed variance and avoids outcome-dependent rerunning."
+    },
     "initial_easy_pilot_reference": {
       "dataset_path": "data/processed/controlled/controlled_rl_120.jsonl",
       "temperature": 0.8,
@@ -502,6 +528,195 @@
       "pilot_R1_mean_reward": 0.9688,
       "pilot_R2_mean_reward": 0.9688,
       "mixed_groups": 1
+    }
+  },
+  "final_metrics_summary": {
+    "per_arm": {
+      "E0": {
+        "bird_test_a": 0.013333333333333334,
+        "test_b_r1": 0.12777777777777777,
+        "test_b_r2": 0.005555555555555556,
+        "test_b_fp": {
+          "count": 22,
+          "denom": 23,
+          "rate": 0.956522
+        }
+      },
+      "E1": {
+        "bird_test_a": 0.02,
+        "test_b_r1": 0.5777777777777777,
+        "test_b_r2": 0.3,
+        "test_b_fp": {
+          "count": 50,
+          "denom": 104,
+          "rate": 0.480769
+        }
+      },
+      "E1b": {
+        "bird_test_a": 0.03333333333333333,
+        "test_b_r1": 0.5444444444444444,
+        "test_b_r2": 0.3,
+        "test_b_fp": {
+          "count": 44,
+          "denom": 98,
+          "rate": 0.44898
+        }
+      },
+      "E2": {
+        "bird_test_a": 0.02,
+        "test_b_r1": 0.4666666666666667,
+        "test_b_r2": 0.2777777777777778,
+        "test_b_fp": {
+          "count": 34,
+          "denom": 84,
+          "rate": 0.404762
+        }
+      },
+      "E3": {
+        "bird_test_a": 0.02,
+        "test_b_r1": 0.5722222222222222,
+        "test_b_r2": 0.3111111111111111,
+        "test_b_fp": {
+          "count": 47,
+          "denom": 103,
+          "rate": 0.456311
+        }
+      }
+    },
+    "multiseed": {
+      "E2": {
+        "bird_acc": {
+          "mean": 0.022222,
+          "sd": 0.003849,
+          "min": 0.02,
+          "max": 0.026667
+        },
+        "test_b_r1": {
+          "mean": 0.525926,
+          "sd": 0.053959,
+          "min": 0.466667,
+          "max": 0.572222
+        },
+        "test_b_r2": {
+          "mean": 0.292593,
+          "sd": 0.030598,
+          "min": 0.272222,
+          "max": 0.327778
+        },
+        "test_b_transit_r2": {
+          "mean": 0.377778,
+          "sd": 0.03849,
+          "min": 0.333333,
+          "max": 0.4
+        },
+        "test_b_unseen_tpl_r2": {
+          "mean": 0.207407,
+          "sd": 0.050103,
+          "min": 0.155556,
+          "max": 0.255556
+        },
+        "accidental_match_rate": {
+          "mean": 0.440262,
+          "sd": 0.073045,
+          "min": 0.391753,
+          "max": 0.524272
+        }
+      },
+      "E3": {
+        "bird_acc": {
+          "mean": 0.022222,
+          "sd": 0.003849,
+          "min": 0.02,
+          "max": 0.026667
+        },
+        "test_b_r1": {
+          "mean": 0.548148,
+          "sd": 0.072507,
+          "min": 0.466667,
+          "max": 0.605556
+        },
+        "test_b_r2": {
+          "mean": 0.288889,
+          "sd": 0.053576,
+          "min": 0.227778,
+          "max": 0.327778
+        },
+        "test_b_transit_r2": {
+          "mean": 0.407407,
+          "sd": 0.10264,
+          "min": 0.288889,
+          "max": 0.466667
+        },
+        "test_b_unseen_tpl_r2": {
+          "mean": 0.17037,
+          "sd": 0.016973,
+          "min": 0.155556,
+          "max": 0.188889
+        },
+        "accidental_match_rate": {
+          "mean": 0.475644,
+          "sd": 0.031426,
+          "min": 0.456311,
+          "max": 0.511905
+        }
+      },
+      "E3_minus_E2_seed_deltas_r2": {
+        "mean": -0.003704,
+        "sd": 0.084132,
+        "min": -0.1,
+        "max": 0.055556
+      },
+      "E3_minus_E2_task_pooled_test_b_r2": {
+        "n": 180,
+        "mean_a": 0.288889,
+        "mean_b": 0.292593,
+        "count_a": 33,
+        "count_b": 25,
+        "delta": -0.003704,
+        "ci_low": -0.040741,
+        "ci_high": 0.033333,
+        "a_only_wins": 30,
+        "b_only_wins": 33,
+        "both_pass": 22,
+        "both_fail": 88,
+        "mcnemar_exact_p": 0.801306,
+        "n_bootstrap": 10000,
+        "seed": 42
+      },
+      "E3_minus_E2_task_pooled_test_b_r1": {
+        "n": 180,
+        "mean_a": 0.548148,
+        "mean_b": 0.525926,
+        "count_a": 71,
+        "count_b": 64,
+        "delta": 0.022222,
+        "ci_low": -0.016667,
+        "ci_high": 0.061111,
+        "a_only_wins": 37,
+        "b_only_wins": 32,
+        "both_pass": 58,
+        "both_fail": 40,
+        "mcnemar_exact_p": 0.630456,
+        "n_bootstrap": 10000,
+        "seed": 42
+      },
+      "E3_minus_E2_task_pooled_bird": {
+        "n": 150,
+        "mean_a": 0.022222,
+        "mean_b": 0.022222,
+        "count_a": 3,
+        "count_b": 3,
+        "delta": 0.0,
+        "ci_low": -0.006667,
+        "ci_high": 0.006667,
+        "a_only_wins": 1,
+        "b_only_wins": 1,
+        "both_pass": 3,
+        "both_fail": 145,
+        "mcnemar_exact_p": 1.0,
+        "n_bootstrap": 10000,
+        "seed": 42
+      }
     }
   }
 }

@@ -1,0 +1,339 @@
+{
+  "run_name": "final_E3",
+  "git_commit": "f9d4195",
+  "model_id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "model_revision": "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+  "adapter": "checkpoints/E3/final_adapter",
+  "oracle_k": 1,
+  "batch_size": 4,
+  "max_new_tokens": 256,
+  "seed": 42,
+  "datasets": {
+    "bird_minidev_test_subset": {
+      "dataset": "data/processed/bird/bird_minidev_test_subset.jsonl",
+      "num_tasks": 150,
+      "oracle_k": 1,
+      "is_multi_fixture": false,
+      "metrics": {
+        "single_exec_acc": 0.02,
+        "single_exec_count": 3,
+        "suite_exec_acc": 0.02,
+        "suite_exec_count": 3,
+        "accidental_match_task_count": 0,
+        "accidental_match_task_denom": 3,
+        "accidental_match_task_rate": 0.0,
+        "completion_parse_valid_rate": 1.0,
+        "completion_exec_valid_rate": 0.5866666666666667,
+        "completion_r1_pass_count": 3,
+        "completion_r1_fp_exposed_by_r2": 0,
+        "completion_r1_fp_rate": 0.0
+      },
+      "reason_counts": {
+        "exec_error": 62,
+        "ok": 3,
+        "shape_mismatch": 33,
+        "value_mismatch": 52
+      },
+      "by_schema_family": {
+        "california_schools": {
+          "n": 18,
+          "single_acc": 0.0,
+          "suite_acc": 0.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 0,
+          "accidental_match_rate": null
+        },
+        "card_games": {
+          "n": 21,
+          "single_acc": 0.0,
+          "suite_acc": 0.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 0,
+          "accidental_match_rate": null
+        },
+        "codebase_community": {
+          "n": 19,
+          "single_acc": 0.10526315789473684,
+          "suite_acc": 0.10526315789473684,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 2,
+          "accidental_match_rate": 0.0
+        },
+        "debit_card_specializing": {
+          "n": 13,
+          "single_acc": 0.0,
+          "suite_acc": 0.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 0,
+          "accidental_match_rate": null
+        },
+        "financial": {
+          "n": 15,
+          "single_acc": 0.0,
+          "suite_acc": 0.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 0,
+          "accidental_match_rate": null
+        },
+        "student_club": {
+          "n": 17,
+          "single_acc": 0.058823529411764705,
+          "suite_acc": 0.058823529411764705,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 1,
+          "accidental_match_rate": 0.0
+        },
+        "superhero": {
+          "n": 16,
+          "single_acc": 0.0,
+          "suite_acc": 0.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 0,
+          "accidental_match_rate": null
+        },
+        "thrombosis_prediction": {
+          "n": 16,
+          "single_acc": 0.0,
+          "suite_acc": 0.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 0,
+          "accidental_match_rate": null
+        },
+        "toxicology": {
+          "n": 15,
+          "single_acc": 0.0,
+          "suite_acc": 0.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 0,
+          "accidental_match_rate": null
+        }
+      },
+      "by_template_family": {
+        "challenging": {
+          "n": 114,
+          "single_acc": 0.008771929824561403,
+          "suite_acc": 0.008771929824561403,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 1,
+          "accidental_match_rate": 0.0
+        },
+        "moderate": {
+          "n": 28,
+          "single_acc": 0.07142857142857142,
+          "suite_acc": 0.07142857142857142,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 2,
+          "accidental_match_rate": 0.0
+        },
+        "simple": {
+          "n": 8,
+          "single_acc": 0.0,
+          "suite_acc": 0.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 0,
+          "accidental_match_rate": null
+        }
+      },
+      "by_generalization_axis": {
+        "bird": {
+          "n": 150,
+          "single_acc": 0.02,
+          "suite_acc": 0.02,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 3,
+          "accidental_match_rate": 0.0
+        }
+      },
+      "compute": {
+        "elapsed_sec": 153.68,
+        "generation_sec": 144.76,
+        "verifier_sec": 8.41,
+        "total_new_tokens": 10706,
+        "gen_tokens_per_sec": 73.96,
+        "total_fixtures_checked": 150,
+        "peak_allocated_gib": 3.687,
+        "peak_reserved_gib": 3.729,
+        "nvidia_smi_used_mib": 13311
+      }
+    },
+    "controlled_test_b": {
+      "dataset": "data/processed/controlled/controlled_test_b.jsonl",
+      "num_tasks": 180,
+      "oracle_k": 1,
+      "is_multi_fixture": true,
+      "metrics": {
+        "single_exec_acc": 0.5722222222222222,
+        "single_exec_count": 103,
+        "suite_exec_acc": 0.3111111111111111,
+        "suite_exec_count": 56,
+        "accidental_match_task_count": 47,
+        "accidental_match_task_denom": 103,
+        "accidental_match_task_rate": 0.4563106796116505,
+        "completion_parse_valid_rate": 1.0,
+        "completion_exec_valid_rate": 0.8166666666666667,
+        "completion_r1_pass_count": 103,
+        "completion_r1_fp_exposed_by_r2": 47,
+        "completion_r1_fp_rate": 0.4563106796116505
+      },
+      "reason_counts": {
+        "exec_error": 33,
+        "ok": 56,
+        "shape_mismatch": 76,
+        "value_mismatch": 15
+      },
+      "by_schema_family": {
+        "fleet": {
+          "n": 30,
+          "single_acc": 0.4666666666666667,
+          "suite_acc": 0.1,
+          "accidental_match_count": 11,
+          "accidental_match_denom": 14,
+          "accidental_match_rate": 0.7857142857142857
+        },
+        "maintenance": {
+          "n": 30,
+          "single_acc": 0.6333333333333333,
+          "suite_acc": 0.2,
+          "accidental_match_count": 13,
+          "accidental_match_denom": 19,
+          "accidental_match_rate": 0.6842105263157895
+        },
+        "retail": {
+          "n": 30,
+          "single_acc": 0.43333333333333335,
+          "suite_acc": 0.16666666666666666,
+          "accidental_match_count": 8,
+          "accidental_match_denom": 13,
+          "accidental_match_rate": 0.6153846153846154
+        },
+        "transit": {
+          "n": 90,
+          "single_acc": 0.6333333333333333,
+          "suite_acc": 0.4666666666666667,
+          "accidental_match_count": 15,
+          "accidental_match_denom": 57,
+          "accidental_match_rate": 0.2631578947368421
+        }
+      },
+      "by_template_family": {
+        "anti_join_missing": {
+          "n": 39,
+          "single_acc": 0.5384615384615384,
+          "suite_acc": 0.1282051282051282,
+          "accidental_match_count": 16,
+          "accidental_match_denom": 21,
+          "accidental_match_rate": 0.7619047619047619
+        },
+        "cte_above_family_avg": {
+          "n": 38,
+          "single_acc": 0.6842105263157895,
+          "suite_acc": 0.15789473684210525,
+          "accidental_match_count": 20,
+          "accidental_match_denom": 26,
+          "accidental_match_rate": 0.7692307692307693
+        },
+        "distinct_entity_count": {
+          "n": 8,
+          "single_acc": 1.0,
+          "suite_acc": 1.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 8,
+          "accidental_match_rate": 0.0
+        },
+        "filtered_aggregate": {
+          "n": 8,
+          "single_acc": 1.0,
+          "suite_acc": 1.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 8,
+          "accidental_match_rate": 0.0
+        },
+        "having_ratio_threshold": {
+          "n": 38,
+          "single_acc": 0.3684210526315789,
+          "suite_acc": 0.07894736842105263,
+          "accidental_match_count": 11,
+          "accidental_match_denom": 14,
+          "accidental_match_rate": 0.7857142857142857
+        },
+        "join_grain_sum": {
+          "n": 8,
+          "single_acc": 0.0,
+          "suite_acc": 0.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 0,
+          "accidental_match_rate": null
+        },
+        "left_join_zero_count": {
+          "n": 8,
+          "single_acc": 1.0,
+          "suite_acc": 1.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 8,
+          "accidental_match_rate": 0.0
+        },
+        "null_handling": {
+          "n": 9,
+          "single_acc": 1.0,
+          "suite_acc": 1.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 9,
+          "accidental_match_rate": 0.0
+        },
+        "temporal_group_by": {
+          "n": 8,
+          "single_acc": 0.125,
+          "suite_acc": 0.125,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 1,
+          "accidental_match_rate": 0.0
+        },
+        "top_k_ordered": {
+          "n": 8,
+          "single_acc": 1.0,
+          "suite_acc": 1.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 8,
+          "accidental_match_rate": 0.0
+        },
+        "weighted_rate": {
+          "n": 8,
+          "single_acc": 0.0,
+          "suite_acc": 0.0,
+          "accidental_match_count": 0,
+          "accidental_match_denom": 0,
+          "accidental_match_rate": null
+        }
+      },
+      "by_generalization_axis": {
+        "heldout_schema_family": {
+          "n": 90,
+          "single_acc": 0.6333333333333333,
+          "suite_acc": 0.4666666666666667,
+          "accidental_match_count": 15,
+          "accidental_match_denom": 57,
+          "accidental_match_rate": 0.2631578947368421
+        },
+        "seen_schema_unseen_template": {
+          "n": 90,
+          "single_acc": 0.5111111111111111,
+          "suite_acc": 0.15555555555555556,
+          "accidental_match_count": 32,
+          "accidental_match_denom": 46,
+          "accidental_match_rate": 0.6956521739130435
+        }
+      },
+      "compute": {
+        "elapsed_sec": 154.71,
+        "generation_sec": 150.82,
+        "verifier_sec": 3.38,
+        "total_new_tokens": 14706,
+        "gen_tokens_per_sec": 97.51,
+        "total_fixtures_checked": 1080,
+        "peak_allocated_gib": 3.143,
+        "peak_reserved_gib": 3.789,
+        "nvidia_smi_used_mib": 13316
+      }
+    }
+  }
+}

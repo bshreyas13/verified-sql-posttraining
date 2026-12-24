@@ -93,6 +93,16 @@
     "R1_E2": 8.5,
     "R2_E3": 9.4
   },
+  "multiseed_preregistration": {
+    "registered_before_inspecting_e2_e3_test_results": true,
+    "seeds": [42, 43, 44],
+    "arms_replicated": ["E2", "E3"],
+    "shared_init_adapter": "checkpoints/E1/final_adapter",
+    "dataset_path": "data/processed/controlled/controlled_rl_hard_120.jsonl",
+    "steps_per_run": 120,
+    "estimated_extra_gpu_hours_total": 0.9,
+    "rationale": "Total spend through Day 8 is ~0.90 of 19.5 nominal GPU-h; running two additional matched E2/E3 seeds (43, 44) before viewing E2/E3 test scores eliminates single-seed variance and avoids outcome-dependent rerunning."
+  },
   "initial_easy_pilot_reference": {
     "dataset_path": "data/processed/controlled/controlled_rl_120.jsonl",
     "temperature": 0.8,

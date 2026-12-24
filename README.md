@@ -4,7 +4,24 @@
 
 A two-week research-engineering and learning project investigating whether a more discriminating, multi-instance executable reward improves out-of-distribution semantic reliability when post-training a small open-weight language model (`Qwen/Qwen2.5-Coder-1.5B-Instruct`) with SFT and GRPO on a single RTX 5070 Ti (16 GB).
 
-**Status:** Days 7 & 8 complete — all 5 adapters (`E0`, `E1`, `E1b`, `E2` `R1` GRPO, `E3` `R2` GRPO) are trained, bit-exact reload verified, and frozen (`~0.90` GPU-h total spent vs. `19.5` h budget; `E3` checked `2.03×` fixtures with only `+2.3%` wall time and lifted online `R2` reward `+35.0 pp` across quartiles). Next: Day 9 (Locked Final Evaluation on Test A & Test B, paired bootstrap CIs, and final plots).
+**Status:** **10/10 Days Complete** — Full 3-seed matched RL study (`seeds 42, 43, 44`), locked Test A & Test B evaluation, paired bootstrap CIs, all 5 Section 9 figures, final reports, and **71/71 offline CPU & GPU tests** passing (`~2.40` GPU-h total spent on 1× RTX 5070 Ti).
+
+## Key Measured Findings (Locked Test A & Test B)
+
+Full write-up & limitations: [reports/RESEARCH_REPORT.md](reports/RESEARCH_REPORT.md) | [reports/MODEL_CARD.md](reports/MODEL_CARD.md) | [reports/DATA_CARD.md](reports/DATA_CARD.md)
+
+| Arm | Method | BIRD Test A (`N=150`) | Test B Single `R1` (`N=180`) | **Test B Suite `R2` (Primary)** | Accidental-Match (`FP / R1`) | Cum. Train GPU-h |
+|---|---|---:|---:|---:|---:|---:|
+| **`E0`** | Frozen base | `1.3%` (`2/150`) | `12.8%` (`23/180`) | **`0.6%`** (`1/180`) | `95.7%` (`22/23`) | `0.000` |
+| **`E1`** | 1-ep BF16 LoRA SFT | `2.0%` (`3/150`) | `57.8%` (`104/180`) | **`30.0%`** (`54/180`) | `48.1%` (`50/104`) | `0.094` |
+| **`E1b`** | Cont. SFT (gold) | `3.3%` (`5/150`) | `54.4%` (`98/180`) | **`30.0%`** (`54/180`) | `44.9%` (`44/98`) | `0.101` |
+| **`E2`** *(3 seeds)* | GRPO (`R1` single) | `2.2% ± 0.4%` | `52.6% ± 5.4%` | **`29.3% ± 3.1%`** | `44.0% ± 7.3%` | `0.274` / seed |
+| **`E3`** *(3 seeds)* | GRPO (`R2` suite) | `2.2% ± 0.4%` | `54.8% ± 7.3%` | **`28.9% ± 5.4%`** | `47.6% ± 3.1%` | `0.278` / seed |
+
+- **RQ1 (SFT adaptation):** `E1` delivered **`+29.4 pp`** on locked Test B `R2` (`p < 1e-15`, `53:0` wins) in `5m 38s`, cutting accidental matches from `95.7% → 48.1%` and lifting held-out `transit` schema accuracy `0.0% → 44.4%`.
+- **Single-DB evaluation gap:** Across all models, `40.5%–52.4%` of Test B single-DB passes failed perturbed snapshots (`51.3%` in our pre-training mutation audit).
+- **RQ2 & RQ3 (3-seed null result at 120 steps, `β=0`):** Despite `E3` surging `+35.0 pp` online during training (`0.217 → 0.567`), 3-seed pooled `E3 − E2` on OOD Test B `R2` was **`-0.37 pp`** (`95% CI [-4.07, +3.33]`, per-seed `+3.33 / -10.00 / +5.56 pp`). Pre-registering seeds `43` and `44` before inspecting test scores exposed high cross-seed variance under `beta=0.0` and prevented a false single-seed claim.
+- **RQ4 (Multi-DB cost):** Checking `2.03×` fixtures (`957` vs `472`) added only `+0.10 s` verifier CPU and `+2.3%` (`+15 s`) wall time per 120-step arm.
 
 ## Research Plan & Progress
 
@@ -284,4 +301,4 @@ See Section 11 of [docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md
 2. **(Done)** Build and test the deterministic read-only SQLite verifier (`parser`, `executor`, `compare`), reward adapter, and counterexample regression tests.
 3. **(Done — Day 3)** Generate controlled relational schema families and fixtures, run the mutation audit (`51.3%` R1 false positives exposed by R2), evaluate frozen `E0`, and pass longest-context SFT preflight.
 4. **(Done — Days 4–8)** Trained `E1` (`5m 38s`), validated `E0 → E1` & passed sparse-reward gate, built hard synthetic RL curriculum (`controlled_rl_hard_120.jsonl`), verified paired `R1`/`R2` pilots & resume, and completed all matched production runs: `E1b` (`26.9s`), `E2` (`10m 47s`, `50.0%` mixed, `R1` Q1→Q4 `0.467→0.625`), and `E3` (`11m 02s`, `49.2%` mixed, `R2` Q1→Q4 `0.217→0.567`, `+35.0 pp`!).
-5. **(Next — Days 9–10)** Evaluate all 5 frozen models (`E0`, `E1`, `E1b`, `E2`, `E3`) on locked Test A (`150` BIRD tasks) & Test B (`180` controlled tasks), compute paired `E3 − E2` bootstrap CIs & accidental-match rates, generate Section 9 figures, and finalize the report.
+5. **(Done — Days 9–10)** Evaluated all 5 arms + pre-registered 3-seed `E2`/`E3` replicates (`42, 43, 44`) on locked Test A (`150`) & Test B (`180`), computed paired bootstrap CIs & McNemar tests, generated all 5 Section 9 figures, verified `71/71` offline CPU tests, and published [reports/RESEARCH_REPORT.md](reports/RESEARCH_REPORT.md), [MODEL_CARD.md](reports/MODEL_CARD.md), and [DATA_CARD.md](reports/DATA_CARD.md).

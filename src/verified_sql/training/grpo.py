@@ -353,6 +353,7 @@ def main() -> None:
     parser.add_argument("--warmup-steps", type=int, default=None)
     parser.add_argument("--logging-steps", type=int, default=None)
     parser.add_argument("--save-steps", type=int, default=None)
+    parser.add_argument("--seed", type=int, default=None, help="Optional random seed override (e.g. 43, 44 for replicates).")
     parser.add_argument("--resume-from-checkpoint", default=None)
     parser.add_argument("--no-fail-fast", action="store_true", help="Disable fail-fast short-circuiting on suite mode.")
     parser.add_argument("--timeout-sec", type=float, default=2.0)
@@ -433,6 +434,8 @@ def main() -> None:
         overrides["logging_steps"] = args.logging_steps
     if args.save_steps is not None:
         overrides["save_steps"] = args.save_steps
+    if args.seed is not None:
+        overrides["seed"] = args.seed
 
     trl_args = build_trl_grpo_config(grpo_cfg, output_dir=ckpt_dir / "trainer_ckpts", **overrides)
 

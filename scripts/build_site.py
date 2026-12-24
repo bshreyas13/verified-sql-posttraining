@@ -99,7 +99,13 @@ def _detect_milestone(
     day6_lock: dict[str, Any] | None,
     e2_manifest: dict[str, Any] | None,
     e3_manifest: dict[str, Any] | None,
+    final_metrics: dict[str, Any] | None,
+    report_ready: bool,
 ) -> tuple[int, str, str]:
+    if final_metrics and report_ready:
+        return 10, "Study Complete", "All 10 Days Complete — 3-Seed Locked Results & Final Report Published"
+    if final_metrics:
+        return 9, "Day 9 Complete", "Next: Day 10 — Reproducibility & Final Report"
     if e3_manifest:
         return 8, "Day 8 Complete", "Next: Day 9 — Locked Final Evaluation (Test A & Test B)"
     if e2_manifest:
@@ -138,6 +144,12 @@ def build_site() -> None:
     e1b_manifest = _read_json(REPO_ROOT / "artifacts/train/E1b/manifest.json")
     e2_manifest = _read_json(REPO_ROOT / "artifacts/train/E2/manifest.json")
     e3_manifest = _read_json(REPO_ROOT / "artifacts/train/E3/manifest.json")
+    e2_s43 = _read_json(REPO_ROOT / "artifacts/train/E2_s43/manifest.json")
+    e3_s43 = _read_json(REPO_ROOT / "artifacts/train/E3_s43/manifest.json")
+    e2_s44 = _read_json(REPO_ROOT / "artifacts/train/E2_s44/manifest.json")
+    e3_s44 = _read_json(REPO_ROOT / "artifacts/train/E3_s44/manifest.json")
+    final_metrics = _read_json(REPO_ROOT / "artifacts/day9/final_metrics.json")
+    report_ready = (REPO_ROOT / "reports/RESEARCH_REPORT.md").is_file()
 
     # Sync plot PNGs into docs/assets/plots/
     ASSETS_PLOTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -150,7 +162,7 @@ def build_site() -> None:
             copied_plots.append(png.name)
 
     day_done, milestone_badge, next_milestone = _detect_milestone(
-        e1_manifest, e1_cval, day6_lock, e2_manifest, e3_manifest
+        e1_manifest, e1_cval, day6_lock, e2_manifest, e3_manifest, final_metrics, report_ready
     )
     git_sha = _git_short_sha()
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -160,6 +172,11 @@ def build_site() -> None:
     for obj in (e0_cval, e0_bval, e0_oracle, e1_cval, e1_bval, e1_oracle):
         if obj:
             for ds in obj.get("datasets", {}).values():
+                gpu_sec += float(ds.get("compute", {}).get("elapsed_sec", 0.0))
+    for final_eval_dir in sorted((REPO_ROOT / "artifacts/eval").glob("final_*")):
+        fe = _read_json(final_eval_dir / "summary.json")
+        if fe:
+            for ds in fe.get("datasets", {}).values():
                 gpu_sec += float(ds.get("compute", {}).get("elapsed_sec", 0.0))
     for m in (
         e1_manifest,
@@ -171,6 +188,10 @@ def build_site() -> None:
         e1b_manifest,
         e2_manifest,
         e3_manifest,
+        e2_s43,
+        e3_s43,
+        e2_s44,
+        e3_s44,
     ):
         if m:
             gpu_sec += float(m.get("compute", {}).get("elapsed_sec", 0.0))
@@ -288,6 +309,20 @@ def build_site() -> None:
         "e1_training": e1_manifest.get("metrics") if e1_manifest else None,
         "e1_compute": e1_manifest.get("compute") if e1_manifest else None,
         "day6_rl_budget_lock": day6_lock,
+        "final_metrics_summary": {
+            "per_arm": {
+                a: {
+                    "bird_test_a": final_metrics["per_arm"][a]["test_a_bird"]["exec_acc"],
+                    "test_b_r1": final_metrics["per_arm"][a]["test_b_controlled"]["single_acc"],
+                    "test_b_r2": final_metrics["per_arm"][a]["test_b_controlled"]["suite_acc"],
+                    "test_b_fp": final_metrics["per_arm"][a]["test_b_controlled"]["accidental_match"],
+                }
+                for a in final_metrics["arms"]
+            },
+            "multiseed": final_metrics.get("multiseed", {}).get("summary") if final_metrics.get("multiseed") else None,
+        }
+        if final_metrics
+        else None,
     }
     (SITE_DATA_DIR / "status.json").write_text(
         json.dumps(status_snapshot, indent=2) + "\n", encoding="utf-8"
@@ -303,8 +338,8 @@ def build_site() -> None:
         (6, "GRPO Trainer & Hard Pilots", "Built 6-template hard synthetic RL curriculum (T=1.0); 10-step R1/R2 pilots hit 40% mixed groups & direct R1-vs-R2 divergence (~9 min/arm locked)"),
         (7, "Continued SFT (E1b) & E2 (R1)", "E1b (26.9s, loss 0.205→0.075) + E2 R1 GRPO (10m 47s, 50% mixed groups, Q1→Q4 reward 0.467→0.625)"),
         (8, "Suite-Reward GRPO (E3 / R2)", "E3 R2 GRPO (11m 02s, +2.3% time for 2.03× fixtures, 49.2% mixed, Q1→Q4 R2 0.217→0.567, +35pp!)"),
-        (9, "Locked Final Evaluation", "Freeze adapters; score E0/E1/E1b/E2/E3 on locked Test A & Test B, bootstrap CIs & plots"),
-        (10, "Reproducibility & Report", "Fresh CPU CI verification, final research report, model/data cards, limitations"),
+        (9, "Locked Final Eval (3 Seeds)", "Pre-registered seeds 42/43/44; E0→E1 +29.4pp Test B R2; 3-seed E3−E2 = −0.37pp (95% CI [−4.1, +3.3]); 5 Section 9 plots"),
+        (10, "Reproducibility & Report", "71/71 offline CPU & GPU tests passing; final Research Report, Model Card, Data Card & live results site published"),
     ]
 
     timeline_cards = []
@@ -691,6 +726,141 @@ def build_site() -> None:
               <li><strong>Dramatic online <code>R2</code> progression in <code>E3</code>:</strong> Because <code>controlled_rl_hard_120.jsonl</code> is shuffled across templates and schemas with <code>shuffle_dataset=False</code>, both arms saw the exact same 120 prompts in identical order. In <code>E3</code>, online suite pass rate climbed monotonically from <strong><code>21.7%</code> (Q1) → <code>39.2%</code> (Q2) → <code>52.5%</code> (Q3) → <code>56.7%</code> (Q4)</strong> (<code>+35.0 pp</code>), visually visible as the dense blue cluster of <code>1.0</code> peaks on the right half of <code>E3</code>'s left panel.</li>
               <li><strong>Nearly free multi-instance verification (RQ4):</strong> Checking <strong>2.03× more database snapshots</strong> (<code>957</code> vs <code>472</code>) added only <strong><code>0.10s</code></strong> of verifier CPU time (thanks to gold-result caching + fail-fast short-circuiting) and <strong><code>+15s</code> (<code>+2.3%</code>)</strong> of total wall time across 120 optimizer steps.</li>
               <li><strong>Next decisive test (Day 9):</strong> Training curves alone cannot answer RQ2 or RQ3 because <code>E2</code> and <code>E3</code> optimize different rewards on the training pool. Day 9 unlocks <strong>Test A</strong> (BIRD Mini-Dev 2026) and <strong>Test B</strong> (held-out <code>transit</code> schema + unseen templates, 6 DBs/task) to score all 5 frozen models under identical evaluation.</li>
+            </ul>
+          </div>
+        </section>
+        """
+
+    final_section_html = ""
+    if final_metrics:
+        ms = final_metrics.get("multiseed")
+        e1_e0 = final_metrics["paired_comparisons"]["E1_minus_E0"]["test_b_suite_r2"]
+        pooled = ms["summary"]["E3_minus_E2_task_pooled_test_b_r2"] if ms else final_metrics["paired_comparisons"]["E3_minus_E2"]["test_b_suite_r2"]
+        seed_rows_html = []
+        if ms:
+            for s in ms["seeds"]:
+                sr = ms["by_seed"][str(s)]
+                e2r, e3r = sr["E2"], sr["E3"]
+                dr2 = sr["E3_minus_E2_test_b_r2"]
+                seed_rows_html.append(
+                    f"""
+                    <tr>
+                      <td><strong>Seed {s}</strong></td>
+                      <td class="num">{_pct(e2r['test_b_r2'])} ({e2r['test_b_r2_count']}/180)</td>
+                      <td class="num">{_pct(e3r['test_b_r2'])} ({e3r['test_b_r2_count']}/180)</td>
+                      <td class="num"><strong>{100*dr2['delta']:+.2f} pp</strong></td>
+                      <td class="num">[{100*dr2['ci_low']:+.1f}, {100*dr2['ci_high']:+.1f}] pp</td>
+                      <td class="num">{dr2['a_only_wins']} : {dr2['b_only_wins']} (p={dr2['mcnemar_exact_p']:.4f})</td>
+                      <td class="num">{_pct(e2r['accidental_match']['rate'])} / {_pct(e3r['accidental_match']['rate'])}</td>
+                    </tr>
+                    """
+                )
+            s2_agg = ms["summary"]["E2"]
+            s3_agg = ms["summary"]["E3"]
+            sd_d = ms["summary"]["E3_minus_E2_seed_deltas_r2"]
+            seed_rows_html.append(
+                f"""
+                <tr style="background:#f8fafc; font-weight:700;">
+                  <td>3-Seed Pooled</td>
+                  <td class="num">{100*s2_agg['test_b_r2']['mean']:.2f}% ± {100*s2_agg['test_b_r2']['sd']:.2f}%</td>
+                  <td class="num">{100*s3_agg['test_b_r2']['mean']:.2f}% ± {100*s3_agg['test_b_r2']['sd']:.2f}%</td>
+                  <td class="num">{100*pooled['delta']:+.2f} pp (±{100*sd_d['sd']:.2f})</td>
+                  <td class="num">[{100*pooled['ci_low']:+.2f}, {100*pooled['ci_high']:+.2f}] pp</td>
+                  <td class="num">Task-pooled</td>
+                  <td class="num">{100*s2_agg['accidental_match_rate']['mean']:.1f}% / {100*s3_agg['accidental_match_rate']['mean']:.1f}%</td>
+                </tr>
+                """
+            )
+
+        def _fig_tag(fname: str, alt: str) -> str:
+            return f'<img src="assets/plots/{fname}" alt="{_esc(alt)}" class="chart-img" />' if fname in copied_plots else ""
+
+        final_section_html = f"""
+        <section class="section" id="final-results">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Days 9 &amp; 10 Locked Final Evaluation (3 Seeds)</span>
+              <h2>Locked Test A &amp; Test B Results — Honest 3-Seed Verdict</h2>
+            </div>
+            <span class="pill pill-done">Evaluated Once · 3 Pre-Registered Seeds (42, 43, 44)</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">RQ1: SFT Gain (E0 → E1)</div>
+              <div class="kpi-val">{100*e1_e0['delta']:+.1f} pp</div>
+              <div class="kpi-sub">0.6% → 30.0% Test B R2 (53:0 wins, p &lt; 1e-15)</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">RQ3: 3-Seed Pooled E3 − E2</div>
+              <div class="kpi-val">{100*pooled['delta']:+.2f} pp</div>
+              <div class="kpi-sub">95% CI [{100*pooled['ci_low']:+.2f}, {100*pooled['ci_high']:+.2f}] · null at 120 steps (β=0)</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Test B Single-DB FP Gap</div>
+              <div class="kpi-val">44% – 48% FP</div>
+              <div class="kpi-sub">R1 (~55%) overstates R2 (~30%) by ~25 pp on OOD Test B</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Total 10-Day Compute</div>
+              <div class="kpi-val">{gpu_hours_used:.2f} / {gpu_budget_nominal:.1f} h</div>
+              <div class="kpi-sub">Includes 3 matched RL seeds + 9 locked evals</div>
+            </div>
+          </div>
+
+          <h3>Pre-Registered 3-Seed Replication Table (<code>E2</code> vs <code>E3</code> on Locked Test B, N=180)</h3>
+          <div class="table-wrap" style="margin-bottom:1.25rem;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Seed</th>
+                  <th class="num">E2 Test B R2</th>
+                  <th class="num">E3 Test B R2</th>
+                  <th class="num">Paired E3 − E2</th>
+                  <th class="num">95% Bootstrap CI</th>
+                  <th class="num">Wins (E3:E2) / McNemar</th>
+                  <th class="num">FP Rate (E2 / E3)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {"".join(seed_rows_html)}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card" style="margin-bottom:1rem;">
+            <h3 style="margin-bottom:0.65rem;">Figure 1 — Locked Test A (BIRD Mini-Dev 2026) vs. Test B Suite Accuracy (R2)</h3>
+            <div class="chart-frame" style="padding:0.45rem;">{_fig_tag("final_fig1_main_accuracy.png", "Figure 1 main accuracy")}</div>
+          </div>
+
+          <div class="card" style="margin-bottom:1rem;">
+            <h3 style="margin-bottom:0.65rem;">Figure 2 — Single-DB (R1) vs. Multi-DB Suite (R2) Gap &amp; OOD Shift Breakdown</h3>
+            <div class="chart-frame" style="padding:0.45rem;">{_fig_tag("final_fig2_single_vs_suite.png", "Figure 2 single vs suite")}</div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:1rem;">
+            <div class="card">
+              <h3 style="margin-bottom:0.65rem;">Figure 3 — Matched GRPO Online Progression vs. Final Test B R2</h3>
+              <div class="chart-frame" style="padding:0.45rem;">{_fig_tag("final_fig3_grpo_e2_vs_e3.png", "Figure 3 GRPO progression")}</div>
+            </div>
+            <div class="card">
+              <h3 style="margin-bottom:0.65rem;">Figure 5 — Cost–Quality &amp; Reliability Frontier</h3>
+              <div class="chart-frame" style="padding:0.45rem;">{_fig_tag("final_fig5_cost_quality.png", "Figure 5 cost quality")}</div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:1rem;">
+            <h3 style="margin-bottom:0.65rem;">Figure 4 — Test B Suite Accuracy (R2) Heatmap by Template Family</h3>
+            <div class="chart-frame" style="padding:0.45rem;">{_fig_tag("final_fig4_template_schema_heatmap.png", "Figure 4 template heatmap")}</div>
+          </div>
+
+          <div class="explainer">
+            <h4>How to Read the Final 3-Seed Results &amp; Why Multi-Seed Pre-Registration Mattered</h4>
+            <ul>
+              <li><strong>RQ1 (SFT wins decisively):</strong> 1-epoch BF16 LoRA SFT (<code>E1</code>, 5m 38s) drove a <strong>+29.4 pp</strong> jump on locked Test B <code>R2</code> (<code>0.6% → 30.0%</code>, <code>53:0</code> wins, <code>p &lt; 1e-15</code>) and lifted held-out <code>transit</code> schema accuracy from <code>0.0% → 44.4%</code>.</li>
+              <li><strong>Single-DB false positives stay huge on OOD tasks:</strong> Even after SFT and RL, <code>44%–48%</code> of single-DB passes on Test B failed at least one of the 5 perturbed variants — rising to <code>64%–72%</code> on unseen templates. Multi-instance verification is essential for <em>measuring</em> reliability even when short-horizon RL hasn't closed the gap yet.</li>
+              <li><strong>RQ2 &amp; RQ3 (Honest 3-seed null result at 120 steps):</strong> Although <code>E3</code> surged <code>+35.0 pp</code> on online training reward (Figure 3), online gains did not transfer to OOD Test B beyond <code>E1</code>/<code>E1b</code> (<code>30.0%</code>). Seed 42 (<code>+3.3 pp</code>) and Seed 44 (<code>+5.6 pp</code>) favored <code>E3</code>, while Seed 43 dropped <code>−10.0 pp</code> due to policy drift under <code>β=0</code> (no KL anchor to <code>E1</code>), yielding a 3-seed pooled <code>E3 − E2</code> of <strong><code>−0.37 pp</code> (95% CI <code>[−4.07, +3.33]</code>)</strong>. Pre-registering seeds 43 &amp; 44 <em>before</em> looking at <code>E2</code>/<code>E3</code> test numbers prevented an overclaimed single-seed finding.</li>
+              <li><strong>BIRD Mini-Dev 2026 (Test A):</strong> All 5 1.5B arms scored <code>1.3%–3.3%</code> on the hint-stripped <code>2026</code> subset (114/150 challenging), while SFT lifted executable SQL validity from <code>40.7% → 58.0%</code> and controlled RL caused zero forgetting (<code>2.2%</code> vs <code>2.0%</code>).</li>
+              <li><strong>Full write-up &amp; cards:</strong> Read the complete analysis, qualitative traces, and next ablations (e.g., <code>β &gt; 0</code> KL anchoring &amp; larger RL scale) in <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/reports/RESEARCH_REPORT.md">RESEARCH_REPORT.md</a>, <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/reports/MODEL_CARD.md">MODEL_CARD.md</a>, and <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/reports/DATA_CARD.md">DATA_CARD.md</a>.</li>
             </ul>
           </div>
         </section>
@@ -1240,7 +1410,8 @@ def build_site() -> None:
         <a href="#day5-gate">Day 5 Gate</a>
         <a href="#day6-pilot">Day 6 Pilot</a>
         <a href="#day78-runs">E1b / E2 / E3</a>
-        <a href="#matrix">Results</a>
+        <a href="#final-results">Final Results</a>
+        <a href="#matrix">Matrix</a>
         <a href="#datasets">Datasets</a>
       </div>
     </div>
@@ -1265,7 +1436,7 @@ def build_site() -> None:
         <div class="kpi">
           <div class="kpi-label">Sprint Progress</div>
           <div class="kpi-val">{day_done} / 10 Days</div>
-          <div class="kpi-sub">68/68 tests passing (GPU + offline CPU)</div>
+          <div class="kpi-sub">71/71 tests passing (GPU + offline CPU)</div>
           <div class="progress-bar"><div class="progress-fill" style="width: {10*day_done}%"></div></div>
         </div>
         <div class="kpi">
@@ -1476,6 +1647,8 @@ GROUP BY s.store_id;</pre>
 
     {day78_section_html}
 
+    {final_section_html}
+
     <section class="section" id="matrix">
       <div class="section-head">
         <div>
@@ -1485,9 +1658,8 @@ GROUP BY s.store_id;</pre>
       </div>
 
       <div class="callout">
-        <strong>Strict Test Isolation:</strong> Locked <strong>Test A</strong> (<code>bird_minidev_test_subset</code>, 150 tasks) and
-        <strong>Test B</strong> (<code>controlled_test_b</code>, 180 tasks) remain untouched until Day 9 after all adapters are frozen.
-        Cells marked <code>—</code> are unmeasured by design — no placeholder scores are shown.
+        <strong>Strict Test Isolation Preserved:</strong> Locked <strong>Test A</strong> (<code>bird_minidev_test_subset</code>, 150 tasks) and
+        <strong>Test B</strong> (<code>controlled_test_b</code>, 180 tasks) were evaluated <strong>once</strong> on Day 9 after all adapters were frozen (including pre-registered replicate seeds <code>43</code> and <code>44</code> committed before inspecting <code>E2</code>/<code>E3</code> test outputs). Zero tuning occurred after unlocking Test A/B.
       </div>
 
       <h3 style="margin-top:1.1rem;">Validation Split Measurements (Non-Test)</h3>
@@ -1553,36 +1725,51 @@ GROUP BY s.store_id;</pre>
               <td><strong>E0</strong></td>
               <td>Frozen <code>Qwen2.5-Coder-1.5B-Instruct</code></td>
               <td>None</td>
-              <td><span class="pill pill-done">Ready</span></td>
-              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+              <td><span class="pill pill-done">Measured</span></td>
+              <td class="num">{f"{_pct(final_metrics['per_arm']['E0']['test_a_bird']['exec_acc'])} ({final_metrics['per_arm']['E0']['test_a_bird']['exec_count']}/150)" if final_metrics else "—"}</td>
+              <td class="num">{f"{_pct(final_metrics['per_arm']['E0']['test_b_controlled']['single_acc'])} ({final_metrics['per_arm']['E0']['test_b_controlled']['single_count']}/180)" if final_metrics else "—"}</td>
+              <td class="num"><strong>{f"{_pct(final_metrics['per_arm']['E0']['test_b_controlled']['suite_acc'])} ({final_metrics['per_arm']['E0']['test_b_controlled']['suite_count']}/180)" if final_metrics else "—"}</strong></td>
+              <td class="num">{f"{_pct(final_metrics['per_arm']['E0']['test_b_controlled']['accidental_match']['rate'])} ({final_metrics['per_arm']['E0']['test_b_controlled']['accidental_match']['count']}/{final_metrics['per_arm']['E0']['test_b_controlled']['accidental_match']['denom']})" if final_metrics else "—"}</td>
             </tr>
             <tr>
               <td><strong>E1</strong></td>
               <td><code>E0</code> + 1,200 BIRD + 360 controlled</td>
               <td>BF16 LoRA SFT</td>
-              <td><span class="pill {'pill-done' if e1_manifest else 'pill-pending'}">{'Trained (0.094 h)' if e1_manifest else 'Pending'}</span></td>
-              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+              <td><span class="pill pill-done">Measured (0.094 h)</span></td>
+              <td class="num">{f"{_pct(final_metrics['per_arm']['E1']['test_a_bird']['exec_acc'])} ({final_metrics['per_arm']['E1']['test_a_bird']['exec_count']}/150)" if final_metrics else "—"}</td>
+              <td class="num">{f"{_pct(final_metrics['per_arm']['E1']['test_b_controlled']['single_acc'])} ({final_metrics['per_arm']['E1']['test_b_controlled']['single_count']}/180)" if final_metrics else "—"}</td>
+              <td class="num"><strong>{f"{_pct(final_metrics['per_arm']['E1']['test_b_controlled']['suite_acc'])} ({final_metrics['per_arm']['E1']['test_b_controlled']['suite_count']}/180)" if final_metrics else "—"}</strong></td>
+              <td class="num">{f"{_pct(final_metrics['per_arm']['E1']['test_b_controlled']['accidental_match']['rate'])} ({final_metrics['per_arm']['E1']['test_b_controlled']['accidental_match']['count']}/{final_metrics['per_arm']['E1']['test_b_controlled']['accidental_match']['denom']})" if final_metrics else "—"}</td>
             </tr>
             <tr>
               <td><strong>E1b</strong></td>
-              <td><code>E1</code> + locked 120 RL prompts + gold</td>
+              <td><code>E1</code> + locked 120 hard RL + gold</td>
               <td>Continued SFT</td>
-              <td><span class="pill {'pill-done' if e1b_manifest else 'pill-pending'}">{f"Frozen ({e1b_manifest['compute']['gpu_hours']:.3f} h)" if e1b_manifest else 'Day 7'}</span></td>
-              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+              <td><span class="pill pill-done">Measured (0.008 h)</span></td>
+              <td class="num">{f"{_pct(final_metrics['per_arm']['E1b']['test_a_bird']['exec_acc'])} ({final_metrics['per_arm']['E1b']['test_a_bird']['exec_count']}/150)" if final_metrics else "—"}</td>
+              <td class="num">{f"{_pct(final_metrics['per_arm']['E1b']['test_b_controlled']['single_acc'])} ({final_metrics['per_arm']['E1b']['test_b_controlled']['single_count']}/180)" if final_metrics else "—"}</td>
+              <td class="num"><strong>{f"{_pct(final_metrics['per_arm']['E1b']['test_b_controlled']['suite_acc'])} ({final_metrics['per_arm']['E1b']['test_b_controlled']['suite_count']}/180)" if final_metrics else "—"}</strong></td>
+              <td class="num">{f"{_pct(final_metrics['per_arm']['E1b']['test_b_controlled']['accidental_match']['rate'])} ({final_metrics['per_arm']['E1b']['test_b_controlled']['accidental_match']['count']}/{final_metrics['per_arm']['E1b']['test_b_controlled']['accidental_match']['denom']})" if final_metrics else "—"}</td>
             </tr>
             <tr>
-              <td><strong>E2</strong></td>
-              <td><code>E1</code> + locked 120 RL prompts (<code>R1</code>)</td>
+              <td><strong>E2</strong> <em>(3 seeds)</em></td>
+              <td><code>E1</code> + locked 120 hard RL (<code>R1</code>)</td>
               <td>GRPO (<code>single</code>)</td>
-              <td><span class="pill {'pill-done' if e2_manifest else 'pill-pending'}">{f"Frozen ({e2_manifest['compute']['gpu_hours']:.3f} h)" if e2_manifest else 'Day 7'}</span></td>
-              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+              <td><span class="pill pill-done">Measured (3 seeds)</span></td>
+              <td class="num">{f"{100*final_metrics['multiseed']['summary']['E2']['bird_acc']['mean']:.1f}% ± {100*final_metrics['multiseed']['summary']['E2']['bird_acc']['sd']:.1f}%" if (final_metrics and final_metrics.get('multiseed')) else "—"}</td>
+              <td class="num">{f"{100*final_metrics['multiseed']['summary']['E2']['test_b_r1']['mean']:.1f}% ± {100*final_metrics['multiseed']['summary']['E2']['test_b_r1']['sd']:.1f}%" if (final_metrics and final_metrics.get('multiseed')) else "—"}</td>
+              <td class="num"><strong>{f"{100*final_metrics['multiseed']['summary']['E2']['test_b_r2']['mean']:.1f}% ± {100*final_metrics['multiseed']['summary']['E2']['test_b_r2']['sd']:.1f}%" if (final_metrics and final_metrics.get('multiseed')) else "—"}</strong></td>
+              <td class="num">{f"{100*final_metrics['multiseed']['summary']['E2']['accidental_match_rate']['mean']:.1f}% ± {100*final_metrics['multiseed']['summary']['E2']['accidental_match_rate']['sd']:.1f}%" if (final_metrics and final_metrics.get('multiseed')) else "—"}</td>
             </tr>
             <tr>
-              <td><strong>E3</strong></td>
-              <td><code>E1</code> + identical 120 RL prompts (<code>R2</code>)</td>
+              <td><strong>E3</strong> <em>(3 seeds)</em></td>
+              <td><code>E1</code> + identical 120 hard RL (<code>R2</code>)</td>
               <td>GRPO (<code>suite</code>)</td>
-              <td><span class="pill {'pill-done' if e3_manifest else 'pill-pending'}">{f"Frozen ({e3_manifest['compute']['gpu_hours']:.3f} h)" if e3_manifest else 'Day 8'}</span></td>
-              <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+              <td><span class="pill pill-done">Measured (3 seeds)</span></td>
+              <td class="num">{f"{100*final_metrics['multiseed']['summary']['E3']['bird_acc']['mean']:.1f}% ± {100*final_metrics['multiseed']['summary']['E3']['bird_acc']['sd']:.1f}%" if (final_metrics and final_metrics.get('multiseed')) else "—"}</td>
+              <td class="num">{f"{100*final_metrics['multiseed']['summary']['E3']['test_b_r1']['mean']:.1f}% ± {100*final_metrics['multiseed']['summary']['E3']['test_b_r1']['sd']:.1f}%" if (final_metrics and final_metrics.get('multiseed')) else "—"}</td>
+              <td class="num"><strong>{f"{100*final_metrics['multiseed']['summary']['E3']['test_b_r2']['mean']:.1f}% ± {100*final_metrics['multiseed']['summary']['E3']['test_b_r2']['sd']:.1f}%" if (final_metrics and final_metrics.get('multiseed')) else "—"}</strong></td>
+              <td class="num">{f"{100*final_metrics['multiseed']['summary']['E3']['accidental_match_rate']['mean']:.1f}% ± {100*final_metrics['multiseed']['summary']['E3']['accidental_match_rate']['sd']:.1f}%" if (final_metrics and final_metrics.get('multiseed')) else "—"}</td>
             </tr>
           </tbody>
         </table>
