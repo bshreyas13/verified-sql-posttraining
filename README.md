@@ -4,7 +4,7 @@
 
 A two-week research-engineering and learning project investigating whether a more discriminating, multi-instance executable reward improves out-of-distribution semantic reliability when post-training a small open-weight language model (`Qwen/Qwen2.5-Coder-1.5B-Instruct`) with SFT and GRPO on a single RTX 5070 Ti (16 GB).
 
-**Status:** Day 5 complete (`E1` SFT validated: `+11.0 pp` on BIRD val `30.5% → 41.5%`, `+68.8 pp` on Controlled Suite `R2` `1.0% → 69.8%`; Sparse-Reward Gate **PASSED** at `31.2%` `R1` / `30.2%` `R2` mixed groups, **63/63 tests** passing). Next: Day 6 (GRPO implementation & paired `R1`/`R2` pilots).
+**Status:** Day 6 complete (GRPO trainer + hard 6-template synthetic RL curriculum `controlled_rl_hard_120.jsonl` + paired 10-step `R1`/`R2` pilots showing `40%` mixed groups & direct `R1`-vs-`R2` reward divergence at `~4.5 s/step` & `4.00 GiB` reserved VRAM + checkpoint resume verified + shared `120`-step RL budget locked, **68/68 tests** passing). Next: Day 7 (`E1b` continued SFT control + `E2` single-instance GRPO).
 
 ## Research Plan & Progress
 
@@ -273,6 +273,6 @@ See Section 11 of [docs/Verified_SQL_Post_Training_Research_and_Learning_Plan.md
 
 1. **(Done)** Pin `Qwen/Qwen2.5-Coder-1.5B-Instruct`, fetch the compatible BIRD subset, and freeze split IDs.
 2. **(Done)** Build and test the deterministic read-only SQLite verifier (`parser`, `executor`, `compare`), reward adapter, and counterexample regression tests.
-3. **(Next — Day 3)** Generate controlled relational schema families and fixtures, run the mutation audit, and evaluate the frozen baseline (`E0`).
-4. Run `E1` (SFT), sparse-reward diagnostics, `E1b` (continued SFT control), and paired `E2`/`E3` (GRPO with `R1` vs `R2` rewards).
-5. Evaluate all checkpoints on locked Test A (BIRD) and Test B (controlled suite) and generate plots and report.
+3. **(Done — Day 3)** Generate controlled relational schema families and fixtures, run the mutation audit (`51.3%` R1 false positives exposed by R2), evaluate frozen `E0`, and pass longest-context SFT preflight.
+4. **(Done — Days 4–6)** Train `E1` (1-epoch BF16 LoRA SFT, `5m 38s`), validate `E0 → E1` (`+11.0 pp` BIRD val, `+68.8 pp` controlled R2) & pass sparse-reward gate, build GRPO trainer + hard 6-template synthetic RL curriculum (`controlled_rl_hard_120.jsonl`), verify paired `R1`/`R2` pilots (`40%` mixed groups, direct `R1`-vs-`R2` divergence) & resume, and lock the `120`-step RL budget.
+5. **(Next — Days 7–10)** Run `E1b` (continued SFT control), paired `E2` (`R1` GRPO) and `E3` (`R2` GRPO), evaluate all frozen adapters on locked Test A & Test B with paired bootstrap CIs, and finalize the report.

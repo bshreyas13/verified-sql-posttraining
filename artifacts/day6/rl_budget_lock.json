@@ -1,0 +1,104 @@
+{
+  "locked_shared_rl_steps": 120,
+  "locked_rollouts_per_arm": 480,
+  "locked_dataset_path": "data/processed/controlled/controlled_rl_hard_120.jsonl",
+  "locked_dataset_sha256": "563233e6af3409f92900d23a03dfe8ec7dad88bfddf678c947bb01b572f9dd12",
+  "locked_temperature": 1.0,
+  "shared_init_adapter": "checkpoints/E1/final_adapter",
+  "curriculum_upgrade_reason": "Initial 8-step pilot on controlled_rl_120.jsonl (T=0.8) saturated 7/8 groups at [1,1,1,1] (mean reward 0.9688, 12.5% mixed) because E1 already mastered the easier seen SFT templates. Upgraded to synthetic hard 6-template curriculum (controlled_rl_hard_120.jsonl, T=1.0, zero overlap with SFT/val/Test B, strictly public-safe synthetic) yielding 40% mixed groups and direct R1-vs-R2 reward divergence within 10 steps.",
+  "pilot_symmetry_verified": true,
+  "pilot_prompt_ids_seen": [
+    "retail_rl_hard_0001",
+    "fleet_rl_hard_0002",
+    "maintenance_rl_hard_0003",
+    "fleet_rl_hard_0004",
+    "maintenance_rl_hard_0005",
+    "maintenance_rl_hard_0006",
+    "maintenance_rl_hard_0007",
+    "maintenance_rl_hard_0008",
+    "retail_rl_hard_0009",
+    "fleet_rl_hard_0010"
+  ],
+  "resume_verified": {
+    "resumed_from": "checkpoints/pilot_R1/trainer_ckpts/checkpoint-4",
+    "resumed_groups_run": 4,
+    "final_global_step": 8,
+    "reload_argmax_match": 1.0
+  },
+  "pilot_hard_R1": {
+    "steps": 10,
+    "median_step_sec": 4.26,
+    "p95_step_sec": 8.482,
+    "peak_allocated_gib": 3.797,
+    "peak_reserved_gib": 4.004,
+    "total_fixtures_checked": 40,
+    "total_verifier_sec": 4.121,
+    "mean_reward": 0.4,
+    "all_pass_groups": 2,
+    "mixed_groups": 4,
+    "all_fail_groups": 4,
+    "mixed_group_fraction": 0.4,
+    "lora_b_max_abs_delta": 5.5489392252638936e-05,
+    "reload_argmax_match": 1.0
+  },
+  "pilot_hard_R2": {
+    "steps": 10,
+    "median_step_sec": 4.703,
+    "p95_step_sec": 9.396,
+    "peak_allocated_gib": 3.797,
+    "peak_reserved_gib": 4.004,
+    "total_fixtures_checked": 65,
+    "total_verifier_sec": 4.258,
+    "mean_reward": 0.275,
+    "all_pass_groups": 1,
+    "mixed_groups": 4,
+    "all_fail_groups": 5,
+    "mixed_group_fraction": 0.4,
+    "lora_b_max_abs_delta": 5.357808549888432e-05,
+    "reload_argmax_match": 1.0
+  },
+  "pilot_hard_r1_vs_r2_divergence": [
+    {
+      "step": 5,
+      "task_id": "maintenance_rl_hard_0005",
+      "template_family": "join_grain_sum_hard",
+      "r1_rewards": [0.0, 1.0, 0.0, 1.0],
+      "r2_rewards": [0.0, 1.0, 0.0, 0.0],
+      "r1_grad_norm": 0.4805,
+      "r2_grad_norm": 0.4415,
+      "effect": "R2 caught 1 fan-out false positive that passed R1."
+    },
+    {
+      "step": 7,
+      "task_id": "maintenance_rl_hard_0007",
+      "template_family": "conditional_share_ratio",
+      "r1_rewards": [0.0, 0.0, 0.0, 1.0],
+      "r2_rewards": [0.0, 0.0, 0.0, 0.0],
+      "r1_grad_norm": 0.9971,
+      "r2_grad_norm": 0.0,
+      "effect": "R1 reinforced a faulty query with grad_norm=0.997; R2 zeroed the false positive and refused to update on it."
+    },
+    {
+      "step": 9,
+      "task_id": "retail_rl_hard_0009",
+      "template_family": "multi_metric_left_join",
+      "r1_rewards": [1.0, 1.0, 1.0, 1.0],
+      "r2_rewards": [1.0, 0.0, 0.0, 0.0],
+      "r1_grad_norm": 0.0,
+      "r2_grad_norm": 0.7724,
+      "effect": "All 4 rollouts fooled base R1 (zero gradient); R2 exposed 3 false positives and produced a high-signal grad_norm=0.772 update isolating the 1 robust query."
+    }
+  ],
+  "estimated_full_120_step_minutes_per_arm": {
+    "R1_E2": 8.5,
+    "R2_E3": 9.4
+  },
+  "initial_easy_pilot_reference": {
+    "dataset_path": "data/processed/controlled/controlled_rl_120.jsonl",
+    "temperature": 0.8,
+    "steps": 8,
+    "pilot_R1_mean_reward": 0.9688,
+    "pilot_R2_mean_reward": 0.9688,
+    "mixed_groups": 1
+  }
+}

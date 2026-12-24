@@ -138,3 +138,64 @@ def test_generated_controlled_splits_isolation_and_manifests() -> None:
         tpls = {r["template_family"] for r in loaded[name]}
         assert not (tpls & set(UNSEEN_TEMPLATES)), f"Unseen template leaked into {name}"
     assert set(UNSEEN_TEMPLATES).issubset({r["template_family"] for r in loaded["test_b"]})
+
+
+def test_generated_hard_rl_curriculum_isolation_and_manifest() -> None:
+    """Verify controlled_rl_hard_120.jsonl (if generated) has zero leakage into SFT/val/Test B."""
+    import hashlib
+
+    hard_manifest_path = Path("data/manifests/controlled_rl_hard_summary.json")
+    hard_jsonl_path = Path("data/processed/controlled/controlled_rl_hard_120.jsonl")
+    processed_dir = Path("data/processed/controlled")
+    if not hard_manifest_path.is_file() or not hard_jsonl_path.is_file():
+        pytest.skip("Hard RL curriculum not generated on this machine")
+
+    manifest = json.loads(hard_manifest_path.read_text(encoding="utf-8"))
+    assert manifest["isolation_verified_against_sft_val_test_b"] is True
+    actual_sha = hashlib.sha256(hard_jsonl_path.read_bytes()).hexdigest()
+    assert actual_sha == manifest["sha256"]
+
+    hard_rows = [json.loads(line) for line in hard_jsonl_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(hard_rows) == 120
+
+    # Collect existing split keys to confirm strict disjointness
+    existing_ids: set[str] = set()
+    existing_q: set[tuple[str, str]] = set()
+    existing_sql: set[tuple[str, str]] = set()
+    existing_seeds: set[int] = set()
+    existing_fseeds: set[int] = set()
+    existing_fpaths: set[str] = set()
+    for fname in ("controlled_sft.jsonl", "controlled_rl_pool.jsonl", "controlled_val.jsonl", "controlled_test_b.jsonl"):
+        p = processed_dir / fname
+        if p.is_file():
+            for line in p.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                r = json.loads(line)
+                existing_ids.add(r["task_id"])
+                existing_q.add((r["schema_family"], r["question"]))
+                existing_sql.add((r["schema_family"], r["gold_sql"]))
+                existing_seeds.add(r["seed"])
+                existing_fseeds.update(r["fixture_seeds"])
+                existing_fpaths.update(r["fixture_paths"])
+
+    seen_hard_ids: set[str] = set()
+    for r in hard_rows:
+        assert r["source"] == "synthetic"
+        assert r["schema_family"] in SEEN_SCHEMAS
+        assert r["schema_family"] not in HELD_OUT_SCHEMAS
+        assert r["template_family"] not in UNSEEN_TEMPLATES
+        assert len(r["fixture_ids"]) == 3 and len(r["fixture_paths"]) == 3
+        assert r["prompt_tokens"] <= 1024
+        assert r["completion_tokens"] <= 256
+        if r["template_family"] == "three_table_distinct_ordered":
+            assert r["result_contract"]["ordered"] is True
+
+        assert r["task_id"] not in seen_hard_ids
+        seen_hard_ids.add(r["task_id"])
+        assert r["task_id"] not in existing_ids
+        assert (r["schema_family"], r["question"]) not in existing_q
+        assert (r["schema_family"], r["gold_sql"]) not in existing_sql
+        assert r["seed"] not in existing_seeds
+        assert not (set(r["fixture_seeds"]) & existing_fseeds)
+        assert not (set(r["fixture_paths"]) & existing_fpaths)

@@ -96,6 +96,7 @@ def _render_mutation_bars(mutation_audit: dict[str, Any]) -> str:
 def _detect_milestone(
     e1_manifest: dict[str, Any] | None,
     e1_val: dict[str, Any] | None,
+    day6_lock: dict[str, Any] | None,
     e2_manifest: dict[str, Any] | None,
     e3_manifest: dict[str, Any] | None,
 ) -> tuple[int, str, str]:
@@ -103,6 +104,8 @@ def _detect_milestone(
         return 8, "Day 8 Complete", "Next: Day 9 — Locked Final Evaluation (Test A & Test B)"
     if e2_manifest:
         return 7, "Day 7 Complete", "Next: Day 8 — E3 Suite-Reward GRPO (R2)"
+    if day6_lock:
+        return 6, "Day 6 Complete", "Next: Day 7 — Continued SFT (E1b) & Single-Instance GRPO (E2)"
     if e1_val:
         return 5, "Day 5 Complete", "Next: Day 6 — GRPO Implementation & Paired Pilots"
     if e1_manifest:
@@ -125,6 +128,13 @@ def build_site() -> None:
     e1_bval = _read_json(REPO_ROOT / "artifacts/eval/E1_bird_val_200/summary.json")
     e1_oracle = _read_json(REPO_ROOT / "artifacts/eval/E1_controlled_val_oracle4/summary.json")
     day5_gate = _read_json(REPO_ROOT / "artifacts/day5/sparse_reward_gate.json")
+    day6_lock = _read_json(REPO_ROOT / "artifacts/day6/rl_budget_lock.json")
+    hard_ctrl = _read_json(REPO_ROOT / "data/manifests/controlled_rl_hard_summary.json") or {}
+    pilot_r1 = _read_json(REPO_ROOT / "artifacts/train/pilot_R1/manifest.json")
+    pilot_r2 = _read_json(REPO_ROOT / "artifacts/train/pilot_R2/manifest.json")
+    pilot_r1_res = _read_json(REPO_ROOT / "artifacts/train/pilot_R1_resume/manifest.json")
+    pilot_hard_r1 = _read_json(REPO_ROOT / "artifacts/train/pilot_hard_R1/manifest.json")
+    pilot_hard_r2 = _read_json(REPO_ROOT / "artifacts/train/pilot_hard_R2/manifest.json")
     e1b_manifest = _read_json(REPO_ROOT / "artifacts/train/E1b/manifest.json")
     e2_manifest = _read_json(REPO_ROOT / "artifacts/train/E2/manifest.json")
     e3_manifest = _read_json(REPO_ROOT / "artifacts/train/E3/manifest.json")
@@ -140,7 +150,7 @@ def build_site() -> None:
             copied_plots.append(png.name)
 
     day_done, milestone_badge, next_milestone = _detect_milestone(
-        e1_manifest, e1_cval, e2_manifest, e3_manifest
+        e1_manifest, e1_cval, day6_lock, e2_manifest, e3_manifest
     )
     git_sha = _git_short_sha()
     built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -151,7 +161,17 @@ def build_site() -> None:
         if obj:
             for ds in obj.get("datasets", {}).values():
                 gpu_sec += float(ds.get("compute", {}).get("elapsed_sec", 0.0))
-    for m in (e1_manifest, e1b_manifest, e2_manifest, e3_manifest):
+    for m in (
+        e1_manifest,
+        pilot_r1,
+        pilot_r2,
+        pilot_r1_res,
+        pilot_hard_r1,
+        pilot_hard_r2,
+        e1b_manifest,
+        e2_manifest,
+        e3_manifest,
+    ):
         if m:
             gpu_sec += float(m.get("compute", {}).get("elapsed_sec", 0.0))
     if preflight:
@@ -267,6 +287,7 @@ def build_site() -> None:
         "mutation_audit": audit,
         "e1_training": e1_manifest.get("metrics") if e1_manifest else None,
         "e1_compute": e1_manifest.get("compute") if e1_manifest else None,
+        "day6_rl_budget_lock": day6_lock,
     }
     (SITE_DATA_DIR / "status.json").write_text(
         json.dumps(status_snapshot, indent=2) + "\n", encoding="utf-8"
@@ -279,7 +300,7 @@ def build_site() -> None:
         (3, "Controlled Suite, Audit & E0", "4 schemas (held-out transit), 3,180 DBs, 51.3% R1-FP mutation audit, E0 val, SFT preflight, Rich CLI"),
         (4, "LoRA SFT Run (E1)", "1-epoch BF16 LoRA SFT (1,560 ex, 5m 38s, loss 0.264→0.120, 6.39 GiB VRAM, bit-exact reload)"),
         (5, "E0 vs E1 Val & Sparse Gate", "E1 BIRD val +11.0pp (41.5%), Ctrl R2 +68.8pp (69.8%); gate PASSED (31.2% R1 / 30.2% R2 mixed groups)"),
-        (6, "GRPO Trainer & Paired Pilots", "TRL GRPO (DAPO, G=4, β=0), 5–10 step pilots on R1 & R2, lock shared RL step budget"),
+        (6, "GRPO Trainer & Hard Pilots", "Built 6-template hard synthetic RL curriculum (T=1.0); 10-step R1/R2 pilots hit 40% mixed groups & direct R1-vs-R2 divergence (~9 min/arm locked)"),
         (7, "Continued SFT (E1b) & E2 (R1)", "E1b gold control on locked 120 RL prompts + E2 single-instance GRPO from fresh E1 copy"),
         (8, "Suite-Reward GRPO (E3 / R2)", "E3 multi-instance GRPO from identical fresh E1 copy, matched optimizer & prompt order"),
         (9, "Locked Final Evaluation", "Freeze adapters; score E0/E1/E1b/E2/E3 on locked Test A & Test B, bootstrap CIs & plots"),
@@ -418,6 +439,109 @@ def build_site() -> None:
               <li><strong>Left — E0 vs E1 Execution Accuracy:</strong> 1-epoch BF16 LoRA SFT (<code>E1</code>) delivered a <strong>+11.0 pp</strong> jump on real held-out BIRD databases (<code>30.5% → 41.5%</code>) and a <strong>+68.8 pp</strong> jump on Controlled Suite <code>R2</code> (<code>1.0% → 69.8%</code>). Crucially, <code>E1</code> still leaves clear headroom on hard multi-table grain traps (<code>join_grain_sum</code>: <code>33.3%</code> R1 vs <code>0.0%</code> R2 greedy) and unseen templates (<code>20.8%</code> R2, <code>37.5%</code> accidental-match rate).</li>
               <li><strong>Right — E1 Sparse-Reward Gate (G=4 rollouts per prompt, 384 completions):</strong> GRPO requires <strong>Mixed (Amber)</strong> groups — prompts where 4 sampled rollouts include both passes and failures — so group-normalized advantages are nonzero. <code>E1</code> clears the <code>≥10%</code> gate by <strong>3×</strong> overall (<code>{_pct(ov['r1']['mixed_fraction'])}</code> R1 / <code>{_pct(ov['r2']['mixed_fraction'])}</code> R2) and even on seen templates alone (<code>{_pct(seen_ax['r1']['mixed_fraction'])}</code> R1 / <code>{_pct(seen_ax['r2']['mixed_fraction'])}</code> R2).</li>
               <li><strong>Why R2 Has More Mixed Groups on Seen Templates ({seen_ax['r2']['mixed']} vs {seen_ax['r1']['mixed']}):</strong> On 4 prompts where all 4 rollouts accidentally passed <code>R1</code>, <code>R2</code> exposed flawed rollouts and turned zero-gradient groups into informative mixed groups. Meanwhile on <code>join_grain_sum</code>, <code>E1</code>'s best-of-4 <code>R2</code> jumps from <code>0.0%</code> (greedy) to <code>77.8%</code> (7/9) — confirming correct SQL already exists inside <code>E1</code>'s sampling distribution for Day 6–8 GRPO to amplify.</li>
+            </ul>
+          </div>
+        </section>
+        """
+
+    day6_section_html = ""
+    if day6_lock and pilot_hard_r1 and pilot_hard_r2:
+        ph1 = day6_lock["pilot_hard_R1"]
+        ph2 = day6_lock["pilot_hard_R2"]
+        est = day6_lock["estimated_full_120_step_minutes_per_arm"]
+        div_rows = []
+        for d in day6_lock.get("pilot_hard_r1_vs_r2_divergence", []):
+            r1_vec = "[" + ", ".join(str(int(x)) for x in d["r1_rewards"]) + "]"
+            r2_vec = "[" + ", ".join(str(int(x)) for x in d["r2_rewards"]) + "]"
+            div_rows.append(
+                f"""
+                <tr>
+                  <td class="num"><strong>Step {d['step']}</strong></td>
+                  <td><code>{_esc(d['task_id'])}</code><br /><span class="muted" style="font-size:0.78rem;">{_esc(d['template_family'])}</span></td>
+                  <td><code>{r1_vec}</code><br /><span class="muted" style="font-size:0.78rem;">grad_norm={d['r1_grad_norm']:.3f}</span></td>
+                  <td><code>{r2_vec}</code><br /><span class="muted" style="font-size:0.78rem;">grad_norm={d['r2_grad_norm']:.3f}</span></td>
+                  <td>{_esc(d['effect'])}</td>
+                </tr>
+                """
+            )
+        p1_img = (
+            '<img src="assets/plots/pilot_hard_R1_grpo_curves.png" alt="pilot_hard_R1 GRPO curves" class="chart-img" />'
+            if "pilot_hard_R1_grpo_curves.png" in copied_plots
+            else ""
+        )
+        p2_img = (
+            '<img src="assets/plots/pilot_hard_R2_grpo_curves.png" alt="pilot_hard_R2 GRPO curves" class="chart-img" />'
+            if "pilot_hard_R2_grpo_curves.png" in copied_plots
+            else ""
+        )
+        day6_section_html = f"""
+        <section class="section" id="day6-pilot">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Day 6 GRPO Pilots &amp; Curriculum Lock</span>
+              <h2>Hard-Curriculum GRPO Pilots (<code>pilot_hard_R1</code> vs <code>pilot_hard_R2</code>)</h2>
+            </div>
+            <span class="pill pill-done">Locked · 120 steps (480 rollouts/arm)</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">Mixed Groups (R1 / R2)</div>
+              <div class="kpi-val">{_pct(ph1['mixed_group_fraction'], 0)} / {_pct(ph2['mixed_group_fraction'], 0)}</div>
+              <div class="kpi-sub">Up from 12.5% on easy pool · grad_norm 0.44–1.00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Mean Pilot Reward (R1 vs R2)</div>
+              <div class="kpi-val">{ph1['mean_reward']:.3f} vs {ph2['mean_reward']:.3f}</div>
+              <div class="kpi-sub">−0.125 gap from R2 exposing R1 false positives</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Steady Step Time &amp; Est. Run</div>
+              <div class="kpi-val">{ph1['median_step_sec']:.2f}s / {ph2['median_step_sec']:.2f}s</div>
+              <div class="kpi-sub">~{est['R1_E2']:.1f} min (E2) &amp; ~{est['R2_E3']:.1f} min (E3) for 120 steps</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Peak VRAM &amp; Symmetry</div>
+              <div class="kpi-val">{ph2['peak_reserved_gib']:.2f} GiB reserved</div>
+              <div class="kpi-sub">10/10 identical prompts · resume &amp; reload 100% exact</div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:1.15rem;">
+            <div class="card">
+              <h3 style="margin-bottom:0.65rem;">Single-Instance Reward Pilot (<code>pilot_hard_R1</code>)</h3>
+              <div class="chart-frame" style="padding:0.45rem;">{p1_img}</div>
+            </div>
+            <div class="card">
+              <h3 style="margin-bottom:0.65rem;">Multi-Instance Suite Pilot (<code>pilot_hard_R2</code>)</h3>
+              <div class="chart-frame" style="padding:0.45rem;">{p2_img}</div>
+            </div>
+          </div>
+
+          <h3>Direct <code>R1</code> vs <code>R2</code> Reward Divergence Observed Within 10 Pilot Steps</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="num">Step</th>
+                  <th>Task &amp; Template</th>
+                  <th><code>R1</code> Group Rewards</th>
+                  <th><code>R2</code> Group Rewards</th>
+                  <th>What Happened</th>
+                </tr>
+              </thead>
+              <tbody>
+                {"".join(div_rows)}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="explainer">
+            <h4>Why We Upgraded the RL Curriculum &amp; How to Read These Pilot Curves</h4>
+            <ul>
+              <li><strong>Why the first 8-step pilot looked flat:</strong> On the original <code>controlled_rl_120.jsonl</code> pool (<code>T=0.8</code>), <code>E1</code> already solved 7/8 groups with <code>[1,1,1,1]</code> (mean reward <code>0.9688</code>), leaving zero group variance and zero GRPO gradients on 7 of 8 steps.</li>
+              <li><strong>What we changed (strictly public-safe synthetic):</strong> We built <code>controlled_rl_hard_120.jsonl</code> — 120 balanced prompts across the 3 training schemas (<code>fleet</code>, <code>retail</code>, <code>maintenance</code>) using 6 harder multi-clause analytical templates (fan-out grain sums, zero-safe exposure rates, multi-metric <code>LEFT JOIN</code>s, conditional share ratios, 3-table distinct ordered top-k, null-safe multi-filter aggregations) with disjoint seeds and verified zero overlap with SFT, validation, and locked Test B, and bumped shared sampling temperature to <code>T=1.0</code>.</li>
+              <li><strong>Reading the 3 panels per arm:</strong> <strong>Left (Group Reward Mean &amp; Std):</strong> dashed orange <code>Group Reward Std &gt; 0</code> marks active learning steps (<code>4/10 = 40%</code> mixed groups in both arms). <strong>Center (Mean Completion Length):</strong> completions span <code>81–197</code> tokens across diverse multi-clause SQL structures with no length collapse or runaway verbosity. <strong>Right (Gradient Norm &amp; Policy Loss):</strong> nonzero orange <code>Grad Norm</code> (<code>0.44–1.00</code>) and purple <code>DAPO Loss</code> fire strictly on mixed steps; zero on all-pass or all-fail steps (expected GRPO behavior).</li>
+              <li><strong>Core RQ3 mechanism visible in miniature:</strong> On identical prompts and seeds, <code>R1</code> and <code>R2</code> already diverged on 3 of 10 steps — most dramatically at <strong>Step 7</strong> (where <code>R1</code> reinforced a false positive with <code>grad_norm=0.997</code> that <code>R2</code> rejected) and <strong>Step 9</strong> (where <code>R1</code> went blind at <code>[1,1,1,1]</code> while <code>R2</code> exposed 3/4 false positives and generated a <code>grad_norm=0.772</code> update isolating the single robust query).</li>
             </ul>
           </div>
         </section>
@@ -964,6 +1088,8 @@ def build_site() -> None:
         <a href="#spotlight">Live Example</a>
         <a href="#audit">Mutation Audit</a>
         <a href="#e1-sft">E1 SFT</a>
+        <a href="#day5-gate">Day 5 Gate</a>
+        <a href="#day6-pilot">Day 6 Pilot</a>
         <a href="#matrix">Results</a>
         <a href="#datasets">Datasets</a>
       </div>
@@ -989,7 +1115,7 @@ def build_site() -> None:
         <div class="kpi">
           <div class="kpi-label">Sprint Progress</div>
           <div class="kpi-val">{day_done} / 10 Days</div>
-          <div class="kpi-sub">63/63 tests passing (GPU + offline CPU)</div>
+          <div class="kpi-sub">68/68 tests passing (GPU + offline CPU)</div>
           <div class="progress-bar"><div class="progress-fill" style="width: {10*day_done}%"></div></div>
         </div>
         <div class="kpi">
@@ -1196,6 +1322,8 @@ GROUP BY s.store_id;</pre>
 
     {day5_section_html}
 
+    {day6_section_html}
+
     <section class="section" id="matrix">
       <div class="section-head">
         <div>
@@ -1354,7 +1482,8 @@ GROUP BY s.store_id;</pre>
               <thead><tr><th>Split</th><th class="num">Tasks</th><th class="num">Fixtures/Task</th></tr></thead>
               <tbody>
                 <tr><td><code>controlled_sft</code></td><td class="num">{ctrl.get('splits', {}).get('controlled_sft', {}).get('rows', '—')}</td><td class="num">{ctrl.get('splits', {}).get('controlled_sft', {}).get('fixtures_per_task', '—')}</td></tr>
-                <tr><td><code>controlled_rl_120</code> (locked sequence)</td><td class="num">{ctrl.get('splits', {}).get('controlled_rl_120', {}).get('rows', '—')}</td><td class="num">{ctrl.get('splits', {}).get('controlled_rl_120', {}).get('fixtures_per_task', '—')}</td></tr>
+                <tr><td><code>controlled_rl_hard_120</code> (locked Day 7–8 RL)</td><td class="num">{hard_ctrl.get('rows', '—')}</td><td class="num">{hard_ctrl.get('fixtures_per_task', '—')}</td></tr>
+                <tr><td><code>controlled_rl_120</code> (original easy pool)</td><td class="num">{ctrl.get('splits', {}).get('controlled_rl_120', {}).get('rows', '—')}</td><td class="num">{ctrl.get('splits', {}).get('controlled_rl_120', {}).get('fixtures_per_task', '—')}</td></tr>
                 <tr><td><code>controlled_val</code> (72 seen + 24 unseen)</td><td class="num">{ctrl.get('splits', {}).get('controlled_val', {}).get('rows', '—')}</td><td class="num">{ctrl.get('splits', {}).get('controlled_val', {}).get('fixtures_per_task', '—')}</td></tr>
                 <tr><td><code>controlled_test_b</code> (locked Test B)</td><td class="num">{ctrl.get('splits', {}).get('controlled_test_b', {}).get('rows', '—')}</td><td class="num">{ctrl.get('splits', {}).get('controlled_test_b', {}).get('fixtures_per_task', '—')}</td></tr>
               </tbody>

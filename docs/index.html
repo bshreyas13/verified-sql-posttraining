@@ -539,6 +539,8 @@
         <a href="#spotlight">Live Example</a>
         <a href="#audit">Mutation Audit</a>
         <a href="#e1-sft">E1 SFT</a>
+        <a href="#day5-gate">Day 5 Gate</a>
+        <a href="#day6-pilot">Day 6 Pilot</a>
         <a href="#matrix">Results</a>
         <a href="#datasets">Datasets</a>
       </div>
@@ -548,8 +550,8 @@
   <main class="wrap">
     <header class="hero" id="overview">
       <div class="badge-row">
-        <span class="pill pill-done">Day 5 Complete (Day 5/10)</span>
-        <span class="pill pill-next">Next: Day 6 — GRPO Implementation &amp; Paired Pilots</span>
+        <span class="pill pill-done">Day 6 Complete (Day 6/10)</span>
+        <span class="pill pill-next">Next: Day 7 — Continued SFT (E1b) &amp; Single-Instance GRPO (E2)</span>
         <span class="pill">Qwen2.5-Coder-1.5B-Instruct · BF16 LoRA</span>
         <span class="pill">1× RTX 5070 Ti (16 GB) · Local</span>
       </div>
@@ -563,15 +565,15 @@
       <div class="hero-stats">
         <div class="kpi">
           <div class="kpi-label">Sprint Progress</div>
-          <div class="kpi-val">5 / 10 Days</div>
-          <div class="kpi-sub">63/63 tests passing (GPU + offline CPU)</div>
-          <div class="progress-bar"><div class="progress-fill" style="width: 50%"></div></div>
+          <div class="kpi-val">6 / 10 Days</div>
+          <div class="kpi-sub">68/68 tests passing (GPU + offline CPU)</div>
+          <div class="progress-bar"><div class="progress-fill" style="width: 60%"></div></div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Measured GPU Budget</div>
-          <div class="kpi-val">0.36 / 19.5 h</div>
+          <div class="kpi-val">0.42 / 19.5 h</div>
           <div class="kpi-sub">Hard cap: 30.0 GPU-h sequential</div>
-          <div class="progress-bar"><div class="progress-fill" style="width: 2.0%"></div></div>
+          <div class="progress-bar"><div class="progress-fill" style="width: 2.1%"></div></div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Mutation Audit (<abbr title="Single-instance reward R1 False Positive exposed by multi-instance suite reward R2">R1 FP Exposed</abbr>)</div>
@@ -662,7 +664,7 @@
           <span class="eyebrow">10-Day Engineering Roadmap</span>
           <h2>Live Milestone Status</h2>
         </div>
-        <span class="muted">Commit <code>3ced54b</code> · Updated 2026-12-23 20:53 UTC</span>
+        <span class="muted">Commit <code>fb0108d</code> · Updated 2026-12-24 02:13 UTC</span>
       </div>
       <div class="timeline">
         
@@ -711,19 +713,19 @@
               <p>E1 BIRD val +11.0pp (41.5%), Ctrl R2 +68.8pp (69.8%); gate PASSED (31.2% R1 / 30.2% R2 mixed groups)</p>
             </div>
             
-            <div class="day-card status-next">
+            <div class="day-card status-done">
               <div class="day-top">
                 <span class="day-num">Day 6</span>
-                <span class="pill pill-next">NEXT</span>
+                <span class="pill pill-done">DONE</span>
               </div>
-              <h4>GRPO Trainer &amp; Paired Pilots</h4>
-              <p>TRL GRPO (DAPO, G=4, β=0), 5–10 step pilots on R1 &amp; R2, lock shared RL step budget</p>
+              <h4>GRPO Trainer &amp; Hard Pilots</h4>
+              <p>Built 6-template hard synthetic RL curriculum (T=1.0); 10-step R1/R2 pilots hit 40% mixed groups &amp; direct R1-vs-R2 divergence (~9 min/arm locked)</p>
             </div>
             
-            <div class="day-card status-pending">
+            <div class="day-card status-next">
               <div class="day-top">
                 <span class="day-num">Day 7</span>
-                <span class="pill pill-pending">PENDING</span>
+                <span class="pill pill-next">NEXT</span>
               </div>
               <h4>Continued SFT (E1b) &amp; E2 (R1)</h4>
               <p>E1b gold control on locked 120 RL prompts + E2 single-instance GRPO from fresh E1 copy</p>
@@ -1087,6 +1089,103 @@ GROUP BY s.store_id;</pre>
         </section>
         
 
+    
+        <section class="section" id="day6-pilot">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Day 6 GRPO Pilots &amp; Curriculum Lock</span>
+              <h2>Hard-Curriculum GRPO Pilots (<code>pilot_hard_R1</code> vs <code>pilot_hard_R2</code>)</h2>
+            </div>
+            <span class="pill pill-done">Locked · 120 steps (480 rollouts/arm)</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">Mixed Groups (R1 / R2)</div>
+              <div class="kpi-val">40% / 40%</div>
+              <div class="kpi-sub">Up from 12.5% on easy pool · grad_norm 0.44–1.00</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Mean Pilot Reward (R1 vs R2)</div>
+              <div class="kpi-val">0.400 vs 0.275</div>
+              <div class="kpi-sub">−0.125 gap from R2 exposing R1 false positives</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Steady Step Time &amp; Est. Run</div>
+              <div class="kpi-val">4.26s / 4.70s</div>
+              <div class="kpi-sub">~8.5 min (E2) &amp; ~9.4 min (E3) for 120 steps</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Peak VRAM &amp; Symmetry</div>
+              <div class="kpi-val">4.00 GiB reserved</div>
+              <div class="kpi-sub">10/10 identical prompts · resume &amp; reload 100% exact</div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:1.15rem;">
+            <div class="card">
+              <h3 style="margin-bottom:0.65rem;">Single-Instance Reward Pilot (<code>pilot_hard_R1</code>)</h3>
+              <div class="chart-frame" style="padding:0.45rem;"><img src="assets/plots/pilot_hard_R1_grpo_curves.png" alt="pilot_hard_R1 GRPO curves" class="chart-img" /></div>
+            </div>
+            <div class="card">
+              <h3 style="margin-bottom:0.65rem;">Multi-Instance Suite Pilot (<code>pilot_hard_R2</code>)</h3>
+              <div class="chart-frame" style="padding:0.45rem;"><img src="assets/plots/pilot_hard_R2_grpo_curves.png" alt="pilot_hard_R2 GRPO curves" class="chart-img" /></div>
+            </div>
+          </div>
+
+          <h3>Direct <code>R1</code> vs <code>R2</code> Reward Divergence Observed Within 10 Pilot Steps</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="num">Step</th>
+                  <th>Task &amp; Template</th>
+                  <th><code>R1</code> Group Rewards</th>
+                  <th><code>R2</code> Group Rewards</th>
+                  <th>What Happened</th>
+                </tr>
+              </thead>
+              <tbody>
+                
+                <tr>
+                  <td class="num"><strong>Step 5</strong></td>
+                  <td><code>maintenance_rl_hard_0005</code><br /><span class="muted" style="font-size:0.78rem;">join_grain_sum_hard</span></td>
+                  <td><code>[0, 1, 0, 1]</code><br /><span class="muted" style="font-size:0.78rem;">grad_norm=0.480</span></td>
+                  <td><code>[0, 1, 0, 0]</code><br /><span class="muted" style="font-size:0.78rem;">grad_norm=0.442</span></td>
+                  <td>R2 caught 1 fan-out false positive that passed R1.</td>
+                </tr>
+                
+                <tr>
+                  <td class="num"><strong>Step 7</strong></td>
+                  <td><code>maintenance_rl_hard_0007</code><br /><span class="muted" style="font-size:0.78rem;">conditional_share_ratio</span></td>
+                  <td><code>[0, 0, 0, 1]</code><br /><span class="muted" style="font-size:0.78rem;">grad_norm=0.997</span></td>
+                  <td><code>[0, 0, 0, 0]</code><br /><span class="muted" style="font-size:0.78rem;">grad_norm=0.000</span></td>
+                  <td>R1 reinforced a faulty query with grad_norm=0.997; R2 zeroed the false positive and refused to update on it.</td>
+                </tr>
+                
+                <tr>
+                  <td class="num"><strong>Step 9</strong></td>
+                  <td><code>retail_rl_hard_0009</code><br /><span class="muted" style="font-size:0.78rem;">multi_metric_left_join</span></td>
+                  <td><code>[1, 1, 1, 1]</code><br /><span class="muted" style="font-size:0.78rem;">grad_norm=0.000</span></td>
+                  <td><code>[1, 0, 0, 0]</code><br /><span class="muted" style="font-size:0.78rem;">grad_norm=0.772</span></td>
+                  <td>All 4 rollouts fooled base R1 (zero gradient); R2 exposed 3 false positives and produced a high-signal grad_norm=0.772 update isolating the 1 robust query.</td>
+                </tr>
+                
+              </tbody>
+            </table>
+          </div>
+
+          <div class="explainer">
+            <h4>Why We Upgraded the RL Curriculum &amp; How to Read These Pilot Curves</h4>
+            <ul>
+              <li><strong>Why the first 8-step pilot looked flat:</strong> On the original <code>controlled_rl_120.jsonl</code> pool (<code>T=0.8</code>), <code>E1</code> already solved 7/8 groups with <code>[1,1,1,1]</code> (mean reward <code>0.9688</code>), leaving zero group variance and zero GRPO gradients on 7 of 8 steps.</li>
+              <li><strong>What we changed (strictly public-safe synthetic):</strong> We built <code>controlled_rl_hard_120.jsonl</code> — 120 balanced prompts across the 3 training schemas (<code>fleet</code>, <code>retail</code>, <code>maintenance</code>) using 6 harder multi-clause analytical templates (fan-out grain sums, zero-safe exposure rates, multi-metric <code>LEFT JOIN</code>s, conditional share ratios, 3-table distinct ordered top-k, null-safe multi-filter aggregations) with disjoint seeds and verified zero overlap with SFT, validation, and locked Test B, and bumped shared sampling temperature to <code>T=1.0</code>.</li>
+              <li><strong>Reading the 3 panels per arm:</strong> <strong>Left (Group Reward Mean &amp; Std):</strong> dashed orange <code>Group Reward Std &gt; 0</code> marks active learning steps (<code>4/10 = 40%</code> mixed groups in both arms). <strong>Center (Mean Completion Length):</strong> completions span <code>81–197</code> tokens across diverse multi-clause SQL structures with no length collapse or runaway verbosity. <strong>Right (Gradient Norm &amp; Policy Loss):</strong> nonzero orange <code>Grad Norm</code> (<code>0.44–1.00</code>) and purple <code>DAPO Loss</code> fire strictly on mixed steps; zero on all-pass or all-fail steps (expected GRPO behavior).</li>
+              <li><strong>Core RQ3 mechanism visible in miniature:</strong> On identical prompts and seeds, <code>R1</code> and <code>R2</code> already diverged on 3 of 10 steps — most dramatically at <strong>Step 7</strong> (where <code>R1</code> reinforced a false positive with <code>grad_norm=0.997</code> that <code>R2</code> rejected) and <strong>Step 9</strong> (where <code>R1</code> went blind at <code>[1,1,1,1]</code> while <code>R2</code> exposed 3/4 false positives and generated a <code>grad_norm=0.772</code> update isolating the single robust query).</li>
+            </ul>
+          </div>
+        </section>
+        
+
     <section class="section" id="matrix">
       <div class="section-head">
         <div>
@@ -1245,7 +1344,8 @@ GROUP BY s.store_id;</pre>
               <thead><tr><th>Split</th><th class="num">Tasks</th><th class="num">Fixtures/Task</th></tr></thead>
               <tbody>
                 <tr><td><code>controlled_sft</code></td><td class="num">360</td><td class="num">3</td></tr>
-                <tr><td><code>controlled_rl_120</code> (locked sequence)</td><td class="num">120</td><td class="num">3</td></tr>
+                <tr><td><code>controlled_rl_hard_120</code> (locked Day 7–8 RL)</td><td class="num">120</td><td class="num">3</td></tr>
+                <tr><td><code>controlled_rl_120</code> (original easy pool)</td><td class="num">120</td><td class="num">3</td></tr>
                 <tr><td><code>controlled_val</code> (72 seen + 24 unseen)</td><td class="num">96</td><td class="num">5</td></tr>
                 <tr><td><code>controlled_test_b</code> (locked Test B)</td><td class="num">180</td><td class="num">6</td></tr>
               </tbody>

@@ -5,7 +5,7 @@ gradient_accumulation_steps: 4
 num_generations: 4
 generation_batch_size: 4
 max_completion_length: 256
-temperature: 0.8
+temperature: 1.0
 top_p: 0.95
 top_k: 0
 learning_rate: 0.00001

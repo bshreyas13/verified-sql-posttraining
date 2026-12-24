@@ -1,9 +1,9 @@
 # Progress Tracker — Verified SQL Post-Training
 
-**Last updated:** 2026-12-23  
-**Current milestone:** Day 5 complete (`E0` vs `E1` validation & sparse-reward gate PASSED) → **Next: Day 6** (GRPO implementation & paired `R1`/`R2` pilots)  
+**Last updated:** 2026-12-24  
+**Current milestone:** Day 6 complete (GRPO trainer + hard 6-template RL curriculum `controlled_rl_hard_120.jsonl` + paired `R1`/`R2` pilots showing `40%` mixed groups & direct `R1`-vs-`R2` divergence + resume verified + `120`-step RL budget locked) → **Next: Day 7** (`E1b` continued SFT control + `E2` single-instance GRPO)  
 **Repository:** `git@github.com:bshreyas13/verified-sql-posttraining.git` (public, `main`)  
-**Latest code commit before tracker:** `3ced54b`  
+**Latest code commit before tracker:** `fb0108d`  
 **Research plan:** [Verified_SQL_Post_Training_Research_and_Learning_Plan.md](Verified_SQL_Post_Training_Research_and_Learning_Plan.md)
 
 ---
@@ -14,14 +14,14 @@ Target: **20.0 GPU-hours** nominal (Section 7.3); hard cap: **30.0 GPU-hours** s
 
 | Work package | Planned GPU-h | Actual GPU-h | Status |
 |---|---:|---:|---|
-| GPU/container smoke, micro-exercises, E1/E2/E3 pilots | 3.0 | `~0.1` (smoke + 1-step + 3-step SFT preflight) | In progress |
+| GPU/container smoke, micro-exercises, E1/E2/E3 pilots | 3.0 | `0.15` (smoke + SFT preflight + initial & hard `R1`/`R2`/resume GRPO pilots) | Done |
 | E0/E1 validation + sparse-reward oracle sampling | 1.5 | `0.28` (`E0` + `E1` val + `E1` 96×4 gate) | Done (val) |
 | E1 SFT (`1,300–2,000` ex × 1 epoch) | 3.0 | `0.094` (`5m 38s`, `1,560` ex, `195` steps) | Done |
 | E1b continued SFT (`120` locked RL prompts + gold) | 1.0 | — | Pending |
 | E2 single-instance GRPO (`R1`, ~480 rollouts) | 4.0 | — | Pending |
 | E3 suite GRPO (`R2`, ~480 rollouts) | 4.0 | — | Pending |
 | Locked final evaluation (E0/E1/E1b/E2/E3) | 3.0 | — | Pending |
-| **Nominal reserved total** | **19.5** | **`~0.47`** | — |
+| **Nominal reserved total** | **19.5** | **`~0.52`** | — |
 | Contingency / optional replicate seed | ≤ 10.5 | — | Reserved |
 | **Hard constraint** | **30.0** | — | — |
 
@@ -74,13 +74,19 @@ Mapped to Section 11 of the research plan.
 - [x] **Gate PASSED (3× above ≥10% threshold on both `R1` and `R2`)**; generated [sparse_reward_gate.json](../artifacts/day5/sparse_reward_gate.json), [day5_e0_vs_e1_val.png](../artifacts/plots/day5_e0_vs_e1_val.png), and refreshed GitHub Pages (`docs/index.html`).
 - [ ] *Optional personal exercise (Section 8C):* REINFORCE demo in `notebooks/` (deferred to run alongside Day 7–8 RL runs).
 
-### Day 6 — GRPO Implementation & Paired Pilots (`NEXT`)
-- [ ] Implement `src/verified_sql/training/grpo.py` using shared `E1` copy, identical prompt order, DAPO loss, `G=4`, `beta=0`.
-- [ ] Run 5–10 optimizer-update pilots for **both** `R1` and `R2` from fresh `E1` copies; confirm grouping, reward metadata, max-length VRAM (<13–14 GiB whole device), resume behavior, and step times.
-- [ ] Recalibrate and lock shared RL step count (`60–120` updates) and prompt sequence before `E1b`/`E2`/`E3`.
-- [ ] *Optional personal exercise (Section 8D):* hand-computed group advantages and clipped ratios in `notebooks/`.
+### Day 6 — GRPO Implementation, Hard RL Curriculum & Paired Pilots (`DONE` — optional notebook deferred)
+- [x] Implement `src/verified_sql/training/grpo.py` using fresh independent `E1` adapter copies, `shuffle_dataset=False` (locked prompt order), strict per-batch single-prompt grouping assertion, DAPO loss, `G=4`, `beta=0`, `disable_dropout=True`, step timer, reload check, and 3-panel GRPO diagnostics plotting + unit tests (`tests/test_grpo.py`).
+- [x] Run initial 8-step paired pilots (`pilot_R1`, `pilot_R2`) + checkpoint resume verification (`pilot_R1_resume` from `checkpoint-4 → step 8`, exact resume & reload verified) on `controlled_rl_120.jsonl` (`T=0.8`). Diagnosed saturation (`7/8` groups `[1,1,1,1]`, mean reward `0.9688`, only `1/8` mixed) because `E1` already mastered the 6 easier seen SFT templates.
+- [x] Build strictly public-safe synthetic hard RL curriculum (`src/verified_sql/data/generate_rl_curriculum.py`, `data/processed/controlled/controlled_rl_hard_120.jsonl`, `sha256=563233e6af34…`, manifest `data/manifests/controlled_rl_hard_summary.json`): `120` balanced prompts across training schemas (`fleet`, `retail`, `maintenance`) and 6 harder multi-clause analytical templates (`join_grain_sum_hard`, `exposure_rate_zero_safe`, `multi_metric_left_join`, `conditional_share_ratio`, `three_table_distinct_ordered`, `null_safe_multi_filter_agg`), disjoint seeds, zero overlap with `controlled_sft`, `controlled_val`, and locked `controlled_test_b` (regression-tested in `tests/test_controlled_fixtures.py`; **68/68 tests passing**). Bumped shared sampling `temperature` to `1.0` in `configs/grpo_5070ti.yaml`.
+- [x] Run paired 10-step pilots on `controlled_rl_hard_120.jsonl` (`pilot_hard_R1` & `pilot_hard_R2`) from fresh `E1` copies:
+  - Exact prompt-order symmetry (`10/10` identical task IDs); `3.80 GiB` allocated / `4.00 GiB` reserved VRAM (`< 13.8 GiB` whole device); `0` timeouts; bit-exact reload (`max_logit_diff = 0.0`, `argmax_match = 1.0`); temporary pilot checkpoints removed.
+  - Strong RL signal: **`40%` (`4/10`) mixed groups** in both arms, `grad_norm` `0.44–1.00`, `lora_b_max_abs_delta ≈ 5.4e-5` (3× larger than saturated pilot), mean reward `0.400` (`R1`) vs `0.275` (`R2`).
+  - **Direct `R1` vs `R2` divergence within 10 steps:** Step 5 (`join_grain_sum_hard`) `R2` caught 1 fan-out FP; Step 7 (`conditional_share_ratio`) `R1` reinforced a faulty query (`grad_norm = 0.997`) while `R2` zeroed it (`[0,0,0,0]`, `grad_norm = 0.0`); Step 9 (`multi_metric_left_join`) all 4 rollouts fooled `R1` (`[1,1,1,1]`, zero gradient) while `R2` exposed 3 FPs (`[1,0,0,0]`, `grad_norm = 0.772`), turning an `R1`-blind prompt into a high-signal update!
+  - Steady-state step times: `R1` median **`4.26 s/step`** (`p95 = 8.48 s`), `R2` median **`4.70 s/step`** (`p95 = 9.40 s`) — `R2` checked `65` vs `40` fixtures (`4.26 s` vs `4.12 s` total verifier CPU).
+- [x] Lock shared RL step budget at **`120` optimizer updates (`480` rollouts/arm, ~8.5–9.4 min/arm)** over `controlled_rl_hard_120.jsonl` (`T=1.0`) in [rl_budget_lock.json](../artifacts/day6/rl_budget_lock.json).
+- [ ] *Optional personal exercise (Section 8D):* hand-computed group advantages and clipped ratios in `notebooks/` (deferred to run alongside Day 7–8 runs).
 
-### Day 7 — Continued SFT Control (`E1b`) & `E2` (`R1` GRPO) (`PENDING`)
+### Day 7 — Continued SFT Control (`E1b`) & `E2` (`R1` GRPO) (`NEXT`)
 - [ ] Run `E1b` (1 epoch continued SFT on exact locked RL prompts + gold SQL).
 - [ ] Run `E2` (GRPO with `R1` single-instance reward) from fresh `E1` copy; log groups, tokens, verifier CPU time, and checkpoints.
 
