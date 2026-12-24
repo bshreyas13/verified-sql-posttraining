@@ -236,40 +236,72 @@ def compute_recalibrated_step_budget(
     return min(max_cap, int(math.floor((3600.0 * per_arm_hours) / (slack_factor * worst))))
 
 
+def _rolling_mean(values: list[float], window: int) -> list[float]:
+    """Causal rolling mean (expands up to `window` at the start)."""
+    out: list[float] = []
+    running = 0.0
+    for idx, val in enumerate(values):
+        running += val
+        if idx >= window:
+            running -= values[idx - window]
+            out.append(running / window)
+        else:
+            out.append(running / (idx + 1))
+    return out
+
+
 def plot_grpo_curves(
     log_history: list[dict[str, Any]],
     group_log: list[dict[str, Any]],
     out_path: Path,
     run_name: str,
     reward_mode: str,
+    rolling_window: int = 20,
 ) -> Path:
-    """Plot Reward Mean & Group Variance, Completion Length, and Loss/Grad Norm vs Step."""
+    """Plot Reward Mean & Trend, Completion Length, and Loss/Grad Norm vs Step."""
     step_logs = [e for e in log_history if "step" in e and ("reward" in e or "loss" in e)]
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    use_smoothing = len(group_log) > rolling_window
 
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4.3), dpi=150)
+    fig, axes = plt.subplots(1, 3, figsize=(15.2, 4.4), dpi=150)
     fig.patch.set_facecolor("white")
     fig.suptitle(f"{run_name} ({reward_mode}) — GRPO Training Diagnostics", fontsize=13, fontweight="bold")
 
-    # Panel 1: Per-group reward mean & rolling mean
+    # Panel 1: Per-group reward mean & smoothed trend
     if group_log:
         g_idx = [g["group_idx"] for g in group_log]
-        g_rmean = [g["reward_mean"] for g in group_log]
-        g_rstd = [g["reward_std"] for g in group_log]
-        axes[0].plot(g_idx, g_rmean, marker="o", markersize=4, linewidth=1.6, color="#2563eb", label="Group Reward Mean")
-        axes[0].plot(g_idx, g_rstd, marker="s", markersize=3.5, linewidth=1.3, linestyle="--", color="#d97706", label="Group Reward Std")
+        g_rmean = [float(g["reward_mean"]) for g in group_log]
+        g_rstd = [float(g["reward_std"]) for g in group_log]
+        if use_smoothing:
+            roll_r = _rolling_mean(g_rmean, rolling_window)
+            roll_mixed = _rolling_mean([1.0 if g.get("is_mixed", g["reward_std"] > 0) else 0.0 for g in group_log], rolling_window)
+            axes[0].scatter(g_idx, g_rmean, s=14, alpha=0.22, color="#2563eb", zorder=1, label="Per-prompt reward")
+            axes[0].plot(g_idx, roll_r, linewidth=2.6, color="#1d4ed8", zorder=3, label=f"{rolling_window}-step rolling reward")
+            axes[0].plot(g_idx, roll_mixed, linewidth=1.8, linestyle="--", color="#d97706", zorder=2, label=f"{rolling_window}-step mixed-group rate")
+            axes[0].set_title(f"Online Reward Trend ({rolling_window}-Step Rolling)")
+        else:
+            axes[0].plot(g_idx, g_rmean, marker="o", markersize=4, linewidth=1.6, color="#2563eb", label="Group Reward Mean")
+            axes[0].plot(g_idx, g_rstd, marker="s", markersize=3.5, linewidth=1.3, linestyle="--", color="#d97706", label="Group Reward Std")
+            axes[0].set_title("Group Reward Mean & Std")
         axes[0].set_ylim(-0.05, 1.1)
-        axes[0].legend(frameon=False, fontsize=8.5, loc="lower right")
-    axes[0].set_title("Group Reward Mean & Std")
-    axes[0].set_xlabel("Prompt Group")
-    axes[0].set_ylabel("Reward")
+        axes[0].legend(frameon=True, facecolor="white", framealpha=0.88, fontsize=8.0, loc="lower right")
+    else:
+        axes[0].set_title("Group Reward Mean & Std")
+    axes[0].set_xlabel("Prompt Group (1 prompt = 4 rollouts)")
+    axes[0].set_ylabel("Reward / Mixed Rate")
     axes[0].grid(True, alpha=0.3)
 
     # Panel 2: Mean completion length (tokens)
     comp_steps = [int(e["step"]) for e in step_logs if "completions/mean_length" in e]
     comp_lens = [float(e["completions/mean_length"]) for e in step_logs if "completions/mean_length" in e]
     if comp_lens:
-        axes[1].plot(comp_steps, comp_lens, marker="o", markersize=4, linewidth=1.8, color="#059669")
+        if use_smoothing and len(comp_lens) > rolling_window:
+            roll_len = _rolling_mean(comp_lens, rolling_window)
+            axes[1].plot(comp_steps, comp_lens, linewidth=0.9, alpha=0.25, color="#059669", label="Per-step mean")
+            axes[1].plot(comp_steps, roll_len, linewidth=2.5, color="#047857", label=f"{rolling_window}-step rolling mean")
+            axes[1].legend(frameon=True, facecolor="white", framealpha=0.88, fontsize=8.0, loc="upper right")
+        else:
+            axes[1].plot(comp_steps, comp_lens, marker="o", markersize=4, linewidth=1.8, color="#059669")
         axes[1].set_ylabel("Mean Completion Tokens")
     else:
         axes[1].text(0.5, 0.5, "No length logs", ha="center", va="center")
@@ -277,20 +309,30 @@ def plot_grpo_curves(
     axes[1].set_xlabel("Optimizer Step")
     axes[1].grid(True, alpha=0.3)
 
-    # Panel 3: Grad Norm & Loss
+    # Panel 3: Grad Norm & Policy Loss
     g_steps = [int(e["step"]) for e in step_logs if "grad_norm" in e and e["grad_norm"] is not None]
     gnorms = [float(e["grad_norm"]) for e in step_logs if "grad_norm" in e and e["grad_norm"] is not None]
     l_steps = [int(e["step"]) for e in step_logs if "loss" in e and e["loss"] is not None]
     losses = [float(e["loss"]) for e in step_logs if "loss" in e and e["loss"] is not None]
     if gnorms:
-        axes[2].plot(g_steps, gnorms, marker="o", markersize=4, linewidth=1.7, color="#ea580c", label="Grad Norm")
+        if use_smoothing and len(gnorms) > rolling_window:
+            roll_g = _rolling_mean(gnorms, rolling_window)
+            axes[2].scatter(g_steps, gnorms, s=12, alpha=0.22, color="#ea580c", label="Step grad norm")
+            axes[2].plot(g_steps, roll_g, linewidth=2.4, color="#c2410c", label=f"{rolling_window}-step rolling grad norm")
+            axes[2].legend(frameon=True, facecolor="white", framealpha=0.88, fontsize=8.0, loc="upper left")
+        else:
+            axes[2].plot(g_steps, gnorms, marker="o", markersize=4, linewidth=1.7, color="#ea580c", label="Grad Norm")
     axes[2].set_title("Gradient Norm & Policy Loss")
     axes[2].set_xlabel("Optimizer Step")
-    axes[2].set_ylabel("Grad Norm", color="#ea580c")
+    axes[2].set_ylabel("Grad Norm", color="#c2410c")
     axes[2].grid(True, alpha=0.3)
     if losses:
         ax_l = axes[2].twinx()
-        ax_l.plot(l_steps, losses, linestyle="--", marker=".", linewidth=1.4, color="#7c3aed", label="Loss")
+        if use_smoothing and len(losses) > rolling_window:
+            roll_l = _rolling_mean(losses, rolling_window)
+            ax_l.plot(l_steps, roll_l, linestyle="--", linewidth=1.8, color="#7c3aed", label=f"{rolling_window}-step rolling loss")
+        else:
+            ax_l.plot(l_steps, losses, linestyle="--", marker=".", linewidth=1.4, color="#7c3aed", label="Loss")
         ax_l.set_ylabel("DAPO Loss", color="#7c3aed")
 
     fig.tight_layout()

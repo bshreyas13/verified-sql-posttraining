@@ -301,8 +301,8 @@ def build_site() -> None:
         (4, "LoRA SFT Run (E1)", "1-epoch BF16 LoRA SFT (1,560 ex, 5m 38s, loss 0.264→0.120, 6.39 GiB VRAM, bit-exact reload)"),
         (5, "E0 vs E1 Val & Sparse Gate", "E1 BIRD val +11.0pp (41.5%), Ctrl R2 +68.8pp (69.8%); gate PASSED (31.2% R1 / 30.2% R2 mixed groups)"),
         (6, "GRPO Trainer & Hard Pilots", "Built 6-template hard synthetic RL curriculum (T=1.0); 10-step R1/R2 pilots hit 40% mixed groups & direct R1-vs-R2 divergence (~9 min/arm locked)"),
-        (7, "Continued SFT (E1b) & E2 (R1)", "E1b gold control on locked 120 RL prompts + E2 single-instance GRPO from fresh E1 copy"),
-        (8, "Suite-Reward GRPO (E3 / R2)", "E3 multi-instance GRPO from identical fresh E1 copy, matched optimizer & prompt order"),
+        (7, "Continued SFT (E1b) & E2 (R1)", "E1b (26.9s, loss 0.205→0.075) + E2 R1 GRPO (10m 47s, 50% mixed groups, Q1→Q4 reward 0.467→0.625)"),
+        (8, "Suite-Reward GRPO (E3 / R2)", "E3 R2 GRPO (11m 02s, +2.3% time for 2.03× fixtures, 49.2% mixed, Q1→Q4 R2 0.217→0.567, +35pp!)"),
         (9, "Locked Final Evaluation", "Freeze adapters; score E0/E1/E1b/E2/E3 on locked Test A & Test B, bootstrap CIs & plots"),
         (10, "Reproducibility & Report", "Fresh CPU CI verification, final research report, model/data cards, limitations"),
     ]
@@ -542,6 +542,155 @@ def build_site() -> None:
               <li><strong>What we changed (strictly public-safe synthetic):</strong> We built <code>controlled_rl_hard_120.jsonl</code> — 120 balanced prompts across the 3 training schemas (<code>fleet</code>, <code>retail</code>, <code>maintenance</code>) using 6 harder multi-clause analytical templates (fan-out grain sums, zero-safe exposure rates, multi-metric <code>LEFT JOIN</code>s, conditional share ratios, 3-table distinct ordered top-k, null-safe multi-filter aggregations) with disjoint seeds and verified zero overlap with SFT, validation, and locked Test B, and bumped shared sampling temperature to <code>T=1.0</code>.</li>
               <li><strong>Reading the 3 panels per arm:</strong> <strong>Left (Group Reward Mean &amp; Std):</strong> dashed orange <code>Group Reward Std &gt; 0</code> marks active learning steps (<code>4/10 = 40%</code> mixed groups in both arms). <strong>Center (Mean Completion Length):</strong> completions span <code>81–197</code> tokens across diverse multi-clause SQL structures with no length collapse or runaway verbosity. <strong>Right (Gradient Norm &amp; Policy Loss):</strong> nonzero orange <code>Grad Norm</code> (<code>0.44–1.00</code>) and purple <code>DAPO Loss</code> fire strictly on mixed steps; zero on all-pass or all-fail steps (expected GRPO behavior).</li>
               <li><strong>Core RQ3 mechanism visible in miniature:</strong> On identical prompts and seeds, <code>R1</code> and <code>R2</code> already diverged on 3 of 10 steps — most dramatically at <strong>Step 7</strong> (where <code>R1</code> reinforced a false positive with <code>grad_norm=0.997</code> that <code>R2</code> rejected) and <strong>Step 9</strong> (where <code>R1</code> went blind at <code>[1,1,1,1]</code> while <code>R2</code> exposed 3/4 false positives and generated a <code>grad_norm=0.772</code> update isolating the single robust query).</li>
+            </ul>
+          </div>
+        </section>
+        """
+
+    day78_section_html = ""
+    if e1b_manifest and e2_manifest and e3_manifest:
+        def _quartiles(path: Path) -> list[float]:
+            if not path.is_file():
+                return [0.0, 0.0, 0.0, 0.0]
+            rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+            out = []
+            for start in (0, 30, 60, 90):
+                chunk = rows[start : start + 30]
+                out.append(sum(x["reward_mean"] for x in chunk) / max(len(chunk), 1))
+            return out
+
+        q2 = _quartiles(REPO_ROOT / "artifacts/train/E2/rollout_groups.jsonl")
+        q3 = _quartiles(REPO_ROOT / "artifacts/train/E3/rollout_groups.jsonl")
+        r2s = e2_manifest["rollout_summary"]
+        r3s = e3_manifest["rollout_summary"]
+        c2 = e2_manifest["compute"]
+        c3 = e3_manifest["compute"]
+        m1b = e1b_manifest["metrics"]
+        c1b = e1b_manifest["compute"]
+
+        e1b_img = (
+            '<img src="assets/plots/E1b_sft_curves.png" alt="E1b continued SFT curves" class="chart-img" />'
+            if "E1b_sft_curves.png" in copied_plots
+            else ""
+        )
+        e2_img = (
+            '<img src="assets/plots/E2_grpo_curves.png" alt="E2 single-instance R1 GRPO curves" class="chart-img" />'
+            if "E2_grpo_curves.png" in copied_plots
+            else ""
+        )
+        e3_img = (
+            '<img src="assets/plots/E3_grpo_curves.png" alt="E3 suite-reward R2 GRPO curves" class="chart-img" />'
+            if "E3_grpo_curves.png" in copied_plots
+            else ""
+        )
+        extra_wall_pct = 100.0 * (c3["elapsed_sec"] - c2["elapsed_sec"]) / max(c2["elapsed_sec"], 1e-6)
+        fix_ratio = r3s["total_fixtures_checked"] / max(r2s["total_fixtures_checked"], 1)
+
+        day78_section_html = f"""
+        <section class="section" id="day78-runs">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">Days 7 &amp; 8 Production Training Runs</span>
+              <h2>Matched Training Runs: <code>E1b</code>, <code>E2</code> (<code>R1</code>) &amp; <code>E3</code> (<code>R2</code>)</h2>
+            </div>
+            <span class="pill pill-done">All 5 Adapters Frozen · Ready for Day 9 Locked Eval</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">E3 (R2) Online Reward Surge</div>
+              <div class="kpi-val">{q3[0]:.3f} → {q3[3]:.3f}</div>
+              <div class="kpi-sub">+{100*(q3[3]-q3[0]):.1f} pp (2.6×) from Q1 to Q4 across 120 prompts</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">E2 (R1) Online Reward Trend</div>
+              <div class="kpi-val">{q2[0]:.3f} → {q2[3]:.3f}</div>
+              <div class="kpi-sub">+{100*(q2[3]-q2[0]):.1f} pp from Q1 to Q4 · 50.0% mixed groups</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">RQ4 Multi-DB Overhead</div>
+              <div class="kpi-val">+{extra_wall_pct:.1f}% wall time</div>
+              <div class="kpi-sub">{fix_ratio:.2f}× fixtures ({r3s['total_fixtures_checked']} vs {r2s['total_fixtures_checked']}) · +{r3s['total_verifier_sec']-r2s['total_verifier_sec']:.2f}s verifier CPU</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Total Day 7–8 Compute</div>
+              <div class="kpi-val">{c1b['gpu_hours']+c2['gpu_hours']+c3['gpu_hours']:.3f} GPU-h</div>
+              <div class="kpi-sub">E1b {c1b['elapsed_sec']:.0f}s · E2 {c2['elapsed_sec']/60:.1f}m · E3 {c3['elapsed_sec']/60:.1f}m · 0 timeouts</div>
+            </div>
+          </div>
+
+          <h3>Matched Run Telemetry &amp; Quartile Online Reward Progression (30-Prompt Blocks)</h3>
+          <div class="table-wrap" style="margin-bottom:1.15rem;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Arm</th>
+                  <th>Method</th>
+                  <th class="num">Q1 (1–30)</th>
+                  <th class="num">Q2 (31–60)</th>
+                  <th class="num">Q3 (61–90)</th>
+                  <th class="num">Q4 (91–120)</th>
+                  <th class="num">Mixed Groups</th>
+                  <th class="num">Fixtures / Verifier CPU</th>
+                  <th class="num">Wall Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>E1b</strong></td>
+                  <td>Continued SFT (gold)</td>
+                  <td class="num" colspan="4">Loss <code>{m1b['initial_logged_loss']:.4f} → {m1b['final_logged_loss']:.4f}</code> · Token acc <code>{_pct(m1b['final_mean_token_accuracy'])}</code></td>
+                  <td class="num">15 steps</td>
+                  <td class="num">—</td>
+                  <td class="num">{c1b['elapsed_sec']:.1f}s</td>
+                </tr>
+                <tr>
+                  <td><strong>E2</strong></td>
+                  <td>GRPO (<code>R1</code> single)</td>
+                  <td class="num">{q2[0]:.3f}</td>
+                  <td class="num">{q2[1]:.3f}</td>
+                  <td class="num">{q2[2]:.3f}</td>
+                  <td class="num"><strong>{q2[3]:.3f}</strong></td>
+                  <td class="num">{r2s['mixed_groups']}/120 ({_pct(r2s['mixed_group_fraction'], 0)})</td>
+                  <td class="num">{r2s['total_fixtures_checked']} / {r2s['total_verifier_sec']:.2f}s</td>
+                  <td class="num">{c2['elapsed_sec']/60:.1f} min</td>
+                </tr>
+                <tr>
+                  <td><strong>E3</strong></td>
+                  <td>GRPO (<code>R2</code> suite)</td>
+                  <td class="num">{q3[0]:.3f}</td>
+                  <td class="num">{q3[1]:.3f}</td>
+                  <td class="num">{q3[2]:.3f}</td>
+                  <td class="num"><strong>{q3[3]:.3f}</strong></td>
+                  <td class="num">{r3s['mixed_groups']}/120 ({_pct(r3s['mixed_group_fraction'], 0)})</td>
+                  <td class="num">{r3s['total_fixtures_checked']} / {r3s['total_verifier_sec']:.2f}s</td>
+                  <td class="num">{c3['elapsed_sec']/60:.1f} min</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:1rem;">
+            <div class="card">
+              <h3 style="margin-bottom:0.65rem;"><code>E2</code> — 120-Step Single-Instance GRPO (<code>R1</code>)</h3>
+              <div class="chart-frame" style="padding:0.45rem;">{e2_img}</div>
+            </div>
+            <div class="card">
+              <h3 style="margin-bottom:0.65rem;"><code>E3</code> — 120-Step Multi-Instance Suite GRPO (<code>R2</code>)</h3>
+              <div class="chart-frame" style="padding:0.45rem;">{e3_img}</div>
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:1rem;">
+            <h3 style="margin-bottom:0.65rem;"><code>E1b</code> — 1-Epoch Continued LoRA SFT Control (15 Steps, Exact Locked RL Prompts + Gold SQL)</h3>
+            <div class="chart-frame" style="padding:0.45rem;">{e1b_img}</div>
+          </div>
+
+          <div class="explainer">
+            <h4>How to Read the Day 7–8 Training Diagnostics</h4>
+            <ul>
+              <li><strong>Sustained GRPO learning without collapse:</strong> Both <code>E2</code> (<code>50.0%</code> mixed) and <code>E3</code> (<code>49.2%</code> mixed) maintained healthy group variance across all 120 unique prompts (<code>480</code> rollouts/arm), with zero timeouts, identical <code>2.1%</code> truncation, bounded completion lengths (<code>~115–121</code> mean tokens), and bit-exact adapter reload (<code>Δ = 0.0</code>).</li>
+              <li><strong>Dramatic online <code>R2</code> progression in <code>E3</code>:</strong> Because <code>controlled_rl_hard_120.jsonl</code> is shuffled across templates and schemas with <code>shuffle_dataset=False</code>, both arms saw the exact same 120 prompts in identical order. In <code>E3</code>, online suite pass rate climbed monotonically from <strong><code>21.7%</code> (Q1) → <code>39.2%</code> (Q2) → <code>52.5%</code> (Q3) → <code>56.7%</code> (Q4)</strong> (<code>+35.0 pp</code>), visually visible as the dense blue cluster of <code>1.0</code> peaks on the right half of <code>E3</code>'s left panel.</li>
+              <li><strong>Nearly free multi-instance verification (RQ4):</strong> Checking <strong>2.03× more database snapshots</strong> (<code>957</code> vs <code>472</code>) added only <strong><code>0.10s</code></strong> of verifier CPU time (thanks to gold-result caching + fail-fast short-circuiting) and <strong><code>+15s</code> (<code>+2.3%</code>)</strong> of total wall time across 120 optimizer steps.</li>
+              <li><strong>Next decisive test (Day 9):</strong> Training curves alone cannot answer RQ2 or RQ3 because <code>E2</code> and <code>E3</code> optimize different rewards on the training pool. Day 9 unlocks <strong>Test A</strong> (BIRD Mini-Dev 2026) and <strong>Test B</strong> (held-out <code>transit</code> schema + unseen templates, 6 DBs/task) to score all 5 frozen models under identical evaluation.</li>
             </ul>
           </div>
         </section>
@@ -1090,6 +1239,7 @@ def build_site() -> None:
         <a href="#e1-sft">E1 SFT</a>
         <a href="#day5-gate">Day 5 Gate</a>
         <a href="#day6-pilot">Day 6 Pilot</a>
+        <a href="#day78-runs">E1b / E2 / E3</a>
         <a href="#matrix">Results</a>
         <a href="#datasets">Datasets</a>
       </div>
@@ -1324,6 +1474,8 @@ GROUP BY s.store_id;</pre>
 
     {day6_section_html}
 
+    {day78_section_html}
+
     <section class="section" id="matrix">
       <div class="section-head">
         <div>
@@ -1415,21 +1567,21 @@ GROUP BY s.store_id;</pre>
               <td><strong>E1b</strong></td>
               <td><code>E1</code> + locked 120 RL prompts + gold</td>
               <td>Continued SFT</td>
-              <td><span class="pill {'pill-done' if e1b_manifest else 'pill-pending'}">{'Trained' if e1b_manifest else 'Day 7'}</span></td>
+              <td><span class="pill {'pill-done' if e1b_manifest else 'pill-pending'}">{f"Frozen ({e1b_manifest['compute']['gpu_hours']:.3f} h)" if e1b_manifest else 'Day 7'}</span></td>
               <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
             </tr>
             <tr>
               <td><strong>E2</strong></td>
               <td><code>E1</code> + locked 120 RL prompts (<code>R1</code>)</td>
               <td>GRPO (<code>single</code>)</td>
-              <td><span class="pill {'pill-done' if e2_manifest else 'pill-pending'}">{'Trained' if e2_manifest else 'Day 7'}</span></td>
+              <td><span class="pill {'pill-done' if e2_manifest else 'pill-pending'}">{f"Frozen ({e2_manifest['compute']['gpu_hours']:.3f} h)" if e2_manifest else 'Day 7'}</span></td>
               <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
             </tr>
             <tr>
               <td><strong>E3</strong></td>
               <td><code>E1</code> + identical 120 RL prompts (<code>R2</code>)</td>
               <td>GRPO (<code>suite</code>)</td>
-              <td><span class="pill {'pill-done' if e3_manifest else 'pill-pending'}">{'Trained' if e3_manifest else 'Day 8'}</span></td>
+              <td><span class="pill {'pill-done' if e3_manifest else 'pill-pending'}">{f"Frozen ({e3_manifest['compute']['gpu_hours']:.3f} h)" if e3_manifest else 'Day 8'}</span></td>
               <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
             </tr>
           </tbody>

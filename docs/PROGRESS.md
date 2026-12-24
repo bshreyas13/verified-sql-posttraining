@@ -1,9 +1,9 @@
 # Progress Tracker — Verified SQL Post-Training
 
 **Last updated:** 2026-12-24  
-**Current milestone:** Day 6 complete (GRPO trainer + hard 6-template RL curriculum `controlled_rl_hard_120.jsonl` + paired `R1`/`R2` pilots showing `40%` mixed groups & direct `R1`-vs-`R2` divergence + resume verified + `120`-step RL budget locked) → **Next: Day 7** (`E1b` continued SFT control + `E2` single-instance GRPO)  
+**Current milestone:** Days 7 & 8 complete (`E1b` continued SFT + matched 120-step `E2` `R1` GRPO & `E3` `R2` GRPO trained, verified bit-exact, and frozen) → **Next: Day 9** (Locked final evaluation on Test A & Test B, paired bootstrap CIs, and final report plots)  
 **Repository:** `git@github.com:bshreyas13/verified-sql-posttraining.git` (public, `main`)  
-**Latest code commit before tracker:** `fb0108d`  
+**Latest code commit before tracker:** `85f7186`  
 **Research plan:** [Verified_SQL_Post_Training_Research_and_Learning_Plan.md](Verified_SQL_Post_Training_Research_and_Learning_Plan.md)
 
 ---
@@ -17,11 +17,11 @@ Target: **20.0 GPU-hours** nominal (Section 7.3); hard cap: **30.0 GPU-hours** s
 | GPU/container smoke, micro-exercises, E1/E2/E3 pilots | 3.0 | `0.15` (smoke + SFT preflight + initial & hard `R1`/`R2`/resume GRPO pilots) | Done |
 | E0/E1 validation + sparse-reward oracle sampling | 1.5 | `0.28` (`E0` + `E1` val + `E1` 96×4 gate) | Done (val) |
 | E1 SFT (`1,300–2,000` ex × 1 epoch) | 3.0 | `0.094` (`5m 38s`, `1,560` ex, `195` steps) | Done |
-| E1b continued SFT (`120` locked RL prompts + gold) | 1.0 | — | Pending |
-| E2 single-instance GRPO (`R1`, ~480 rollouts) | 4.0 | — | Pending |
-| E3 suite GRPO (`R2`, ~480 rollouts) | 4.0 | — | Pending |
-| Locked final evaluation (E0/E1/E1b/E2/E3) | 3.0 | — | Pending |
-| **Nominal reserved total** | **19.5** | **`~0.52`** | — |
+| E1b continued SFT (`120` locked RL prompts + gold) | 1.0 | `0.008` (`26.9s`, `120` ex, `15` steps) | Done |
+| E2 single-instance GRPO (`R1`, 480 rollouts) | 4.0 | `0.180` (`10m 47s`, `120` steps) | Done |
+| E3 suite GRPO (`R2`, 480 rollouts) | 4.0 | `0.184` (`11m 02s`, `120` steps) | Done |
+| Locked final evaluation (E0/E1/E1b/E2/E3) | 3.0 | — | Next (Day 9) |
+| **Nominal reserved total** | **19.5** | **`~0.90`** | — |
 | Contingency / optional replicate seed | ≤ 10.5 | — | Reserved |
 | **Hard constraint** | **30.0** | — | — |
 
@@ -86,15 +86,14 @@ Mapped to Section 11 of the research plan.
 - [x] Lock shared RL step budget at **`120` optimizer updates (`480` rollouts/arm, ~8.5–9.4 min/arm)** over `controlled_rl_hard_120.jsonl` (`T=1.0`) in [rl_budget_lock.json](../artifacts/day6/rl_budget_lock.json).
 - [ ] *Optional personal exercise (Section 8D):* hand-computed group advantages and clipped ratios in `notebooks/` (deferred to run alongside Day 7–8 runs).
 
-### Day 7 — Continued SFT Control (`E1b`) & `E2` (`R1` GRPO) (`NEXT`)
-- [ ] Run `E1b` (1 epoch continued SFT on exact locked RL prompts + gold SQL).
-- [ ] Run `E2` (GRPO with `R1` single-instance reward) from fresh `E1` copy; log groups, tokens, verifier CPU time, and checkpoints.
+### Day 7 — Continued SFT Control (`E1b`) & `E2` (`R1` GRPO) (`DONE`)
+- [x] Run `E1b` (1-epoch continued BF16 LoRA SFT from `checkpoints/E1/final_adapter` on the exact locked `120` hard RL prompts + gold SQL, `lr=5e-5`, `--logging-steps 1`): completed in **`26.9s` (`0.0075` GPU-h)**, `15` optimizer steps, loss `0.2052 → 0.0752` (epoch mean `0.0877`), final token acc `97.7%`, `4.16 GiB` alloc / `4.56 GiB` reserved VRAM, bit-exact reload (`max_logit_diff = 0.0`, `argmax_match = 1.0`), saved at `checkpoints/E1b/final_adapter` ([manifest.json](../artifacts/train/E1b/manifest.json), [E1b_sft_curves.png](../artifacts/plots/E1b_sft_curves.png)).
+- [x] Run `E2` (120-step GRPO with `R1` single-instance reward from fresh copy of `E1`, `480` rollouts, `T=1.0`, `G=4`, `beta=0`, DAPO): completed in **`10m 47s` (`0.180` GPU-h)**, median `4.41 s/step` (`p95 = 9.19 s`), **`60/120` (`50.0%`) mixed groups** (`34` all-pass / `60` mixed / `26` all-fail), mean `R1` reward **`0.5229`** rising monotonically across quartiles (`Q1 0.467 → Q2 0.492 → Q3 0.508 → Q4 0.625`, **`+15.8 pp`**), `98.3%` parse-valid, `84.8%` exec-valid, `2.1%` clipped, **`0` timeouts**, `472` fixtures checked in `4.90s` verifier CPU, `3.80 / 4.01 GiB` peak VRAM, bit-exact reload, saved at `checkpoints/E2/final_adapter` ([manifest.json](../artifacts/train/E2/manifest.json), [E2_grpo_curves.png](../artifacts/plots/E2_grpo_curves.png)).
 
-### Day 8 — `E3` (`R2` Suite GRPO) (`PENDING`)
-- [ ] Run `E3` (GRPO with `R2` suite reward) from fresh identical `E1` copy under identical optimizer, data order, and step budget.
-- [ ] Monitor reward variance, truncation, invalid SQL, timeouts, and verifier CPU overhead.
+### Day 8 — `E3` (`R2` Suite GRPO) (`DONE`)
+- [x] Run `E3` (120-step GRPO with `R2` multi-instance suite reward from identical fresh copy of `E1`, verified `120/120` identical prompt order, identical optimizer/schedule/temperature/seed): completed in **`11m 02s` (`0.184` GPU-h — only `+15s` / `+2.3%` over `E2`)**, median `4.57 s/step` (`p95 = 8.94 s`), **`59/120` (`49.2%`) mixed groups** (`24` all-pass / `59` mixed / `37` all-fail), mean `R2` reward **`0.4250`** surging across quartiles (`Q1 0.217 → Q2 0.392 → Q3 0.525 → Q4 0.567`, **`+35.0 pp` / 2.6× gain!**), `96.3%` parse-valid, `85.4%` exec-valid, `2.1%` clipped, **`0` timeouts**, **`957` fixtures checked (`2.03×` `E2`) in `5.00s` verifier CPU (`+0.10s` overhead)**, `3.80 / 4.01 GiB` peak VRAM, bit-exact reload, saved at `checkpoints/E3/final_adapter` ([manifest.json](../artifacts/train/E3/manifest.json), [E3_grpo_curves.png](../artifacts/plots/E3_grpo_curves.png)).
 
-### Day 9 — Locked Final Evaluation & Analysis (`PENDING`)
+### Day 9 — Locked Final Evaluation & Analysis (`NEXT`)
 - [ ] Freeze all selected adapters before touching Test A / Test B.
 - [ ] Evaluate `E0`, `E1`, `E1b`, `E2`, `E3` on locked Test A (`bird_minidev_test_subset`, 150 tasks; stretch: 396 compatible) and Test B (controlled suite).
 - [ ] Implement `src/verified_sql/evaluation/metrics.py` and `src/verified_sql/analysis/plots.py`.
@@ -113,11 +112,11 @@ Do not fill metrics until measured on locked evaluation runs.
 
 | Run | Init / Data | Method | Status | BIRD Exec Acc (Test A) | Controlled Single (Test B) | Controlled Suite (Test B) | Accidental-Match Rate | GPU-h |
 |---|---|---|---|---:|---:|---:|---:|---:|
-| `E0` | Frozen `Qwen2.5-Coder-1.5B-Instruct` | None | Pending | — | — | — | — | — |
-| `E1` | `E0` + BIRD + controlled SFT | LoRA SFT | Pending | — | — | — | — | — |
-| `E1b` | `E1` + locked RL prompts + gold | Continued SFT | Pending | — | — | — | — | — |
-| `E2` | `E1` + locked RL prompts (`R1`) | GRPO (`single`) | Pending | — | — | — | — | — |
-| `E3` | `E1` + locked RL prompts (`R2`) | GRPO (`suite`) | Pending | — | — | — | — | — |
+| `E0` | Frozen `Qwen2.5-Coder-1.5B-Instruct` | None | Ready (Day 9) | — | — | — | — | `0.000` |
+| `E1` | `E0` + BIRD + controlled SFT | LoRA SFT | Frozen (Day 4) | — | — | — | — | `0.094` |
+| `E1b` | `E1` + locked RL prompts + gold | Continued SFT | Frozen (Day 7) | — | — | — | — | `0.008` |
+| `E2` | `E1` + locked RL prompts (`R1`) | GRPO (`single`) | Frozen (Day 7) | — | — | — | — | `0.180` |
+| `E3` | `E1` + locked RL prompts (`R2`) | GRPO (`suite`) | Frozen (Day 8) | — | — | — | — | `0.184` |
 | `E4` *(stretch)* | `E1` + locked RL prompts (`R3`) | GRPO (`dense`) | Optional | — | — | — | — | — |
 
 ---

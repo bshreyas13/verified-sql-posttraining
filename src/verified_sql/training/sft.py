@@ -178,6 +178,7 @@ def main() -> None:
     parser.add_argument("--learning-rate", type=float, default=None, help="Optional LR override (e.g. 5e-5 for E1b).")
     parser.add_argument("--num-train-epochs", type=float, default=None, help="Optional epochs override.")
     parser.add_argument("--max-steps", type=int, default=-1, help="Optional max_steps override (-1 = full epoch).")
+    parser.add_argument("--logging-steps", type=int, default=None, help="Optional logging_steps override (e.g. 1 for E1b).")
     parser.add_argument("--limit", type=int, default=None, help="Optional example limit for smoke runs.")
     parser.add_argument("--checkpoint-root", default="checkpoints")
     parser.add_argument("--artifact-root", default="artifacts/train")
@@ -251,6 +252,8 @@ def main() -> None:
         overrides["num_train_epochs"] = args.num_train_epochs
     if args.max_steps is not None and args.max_steps > 0:
         overrides["max_steps"] = args.max_steps
+    if args.logging_steps is not None and args.logging_steps > 0:
+        overrides["logging_steps"] = args.logging_steps
 
     trl_args = build_trl_sft_config(sft_cfg, output_dir=ckpt_dir / "trainer_ckpts", **overrides)
 
