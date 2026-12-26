@@ -1,10 +1,10 @@
 {
-  "generated_at_utc": "2026-12-24 04:15 UTC",
-  "git_commit": "f9d4195",
+  "generated_at_utc": "2026-12-26 02:31 UTC",
+  "git_commit": "63dbf68",
   "day_completed": 10,
   "milestone_badge": "Study Complete",
   "next_milestone": "All 10 Days Complete \u2014 3-Seed Locked Results & Final Report Published",
-  "gpu_hours_measured": 2.214,
+  "gpu_hours_measured": 2.563,
   "gpu_hours_nominal_budget": 19.5,
   "plots": [
     "E1_sft_curves.png",
@@ -21,6 +21,7 @@
     "final_fig3_grpo_e2_vs_e3.png",
     "final_fig4_template_schema_heatmap.png",
     "final_fig5_cost_quality.png",
+    "final_fig6_scaling_reference.png",
     "pilot_R1_grpo_curves.png",
     "pilot_R1_resume_grpo_curves.png",
     "pilot_R2_grpo_curves.png",

@@ -115,6 +115,9 @@ Mapped to Section 11 of the research plan.
 | `E1b` | `E1` + locked 120 hard RL + gold | Continued SFT | Measured | `3.3%` (`5/150`) | `54.4%` (`98/180`) | **`30.0%`** (`54/180`) | `44.9%` (`44/98`) | `0.101` |
 | `E2` (3 seeds) | `E1` + locked 120 hard RL (`R1`) | GRPO (`single`) | Measured (`42/43/44`) | `2.2% ± 0.4%` | `52.6% ± 5.4%` | **`29.3% ± 3.1%`** | `44.0% ± 7.3%` | `0.274` / seed |
 | `E3` (3 seeds) | `E1` + locked 120 hard RL (`R2`) | GRPO (`suite`) | Measured (`42/43/44`) | `2.2% ± 0.4%` | `54.8% ± 7.3%` | **`28.9% ± 5.4%`** | `47.6% ± 3.1%` | `0.278` / seed |
+| `Ref_Qwen7B` | Frozen `Qwen2.5-Coder-7B` (4-bit) | Zero-Shot Scale Ref | Measured | `4.7%` (`7/150`) | `43.9%` (`79/180`) | **`28.3%`** (`51/180`) | `35.4%` (`28/79`) | `0.000` |
+| `Ref_Gemini25Flash` | `gemini-2.5-flash` (`thinking=1024`) | Zero-Shot Mid-Tier Ref | Measured | `23.3%` (`35/150`) | `75.0%` (`135/180`) | **`53.9%`** (`97/180`) | `28.1%` (`38/135`) | API |
+| `Ref_Gemini4Argon` | `gemini-4-argon` (`global`) | Zero-Shot Frontier Ref | Measured | **`77.3%`** (`116/150`) | **`96.7%`** (`174/180`) | **`91.7%`** (`165/180`) | **`5.2%`** (`9/174`) | API |
 
 ---
 

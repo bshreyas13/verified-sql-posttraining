@@ -573,9 +573,9 @@
         </div>
         <div class="kpi">
           <div class="kpi-label">Measured GPU Budget</div>
-          <div class="kpi-val">2.21 / 19.5 h</div>
+          <div class="kpi-val">2.56 / 19.5 h</div>
           <div class="kpi-sub">Hard cap: 30.0 GPU-h sequential</div>
-          <div class="progress-bar"><div class="progress-fill" style="width: 11.4%"></div></div>
+          <div class="progress-bar"><div class="progress-fill" style="width: 13.1%"></div></div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Mutation Audit (<abbr title="Single-instance reward R1 False Positive exposed by multi-instance suite reward R2">R1 FP Exposed</abbr>)</div>
@@ -666,7 +666,7 @@
           <span class="eyebrow">10-Day Engineering Roadmap</span>
           <h2>Live Milestone Status</h2>
         </div>
-        <span class="muted">Commit <code>f9d4195</code> · Updated 2026-12-24 04:15 UTC</span>
+        <span class="muted">Commit <code>63dbf68</code> · Updated 2026-12-26 02:31 UTC</span>
       </div>
       <div class="timeline">
         
@@ -1325,7 +1325,7 @@ GROUP BY s.store_id;</pre>
             </div>
             <div class="kpi">
               <div class="kpi-label">Total 10-Day Compute</div>
-              <div class="kpi-val">2.21 / 19.5 h</div>
+              <div class="kpi-val">2.56 / 19.5 h</div>
               <div class="kpi-sub">Includes 3 matched RL seeds + 9 locked evals</div>
             </div>
           </div>
@@ -1416,6 +1416,13 @@ GROUP BY s.store_id;</pre>
             <div class="chart-frame" style="padding:0.45rem;"><img src="assets/plots/final_fig4_template_schema_heatmap.png" alt="Figure 4 template heatmap" class="chart-img" /></div>
           </div>
 
+          
+          <div class="card" style="margin-bottom:1rem;">
+            <h3 style="margin-bottom:0.65rem;">Figure 6 — Scaling Reference: 1.5B Local → 7B Local → Gemini 2.5 Flash → Gemini 4 Argon</h3>
+            <div class="chart-frame" style="padding:0.45rem;"><img src="assets/plots/final_fig6_scaling_reference.png" alt="Figure 6 scaling reference" class="chart-img" /></div>
+          </div>
+          
+
           <div class="explainer">
             <h4>How to Read the Final 3-Seed Results &amp; Why Multi-Seed Pre-Registration Mattered</h4>
             <ul>
@@ -1423,6 +1430,7 @@ GROUP BY s.store_id;</pre>
               <li><strong>Single-DB false positives stay huge on OOD tasks:</strong> Even after SFT and RL, <code>44%–48%</code> of single-DB passes on Test B failed at least one of the 5 perturbed variants — rising to <code>64%–72%</code> on unseen templates. Multi-instance verification is essential for <em>measuring</em> reliability even when short-horizon RL hasn't closed the gap yet.</li>
               <li><strong>RQ2 &amp; RQ3 (Honest 3-seed null result at 120 steps):</strong> Although <code>E3</code> surged <code>+35.0 pp</code> on online training reward (Figure 3), online gains did not transfer to OOD Test B beyond <code>E1</code>/<code>E1b</code> (<code>30.0%</code>). Seed 42 (<code>+3.3 pp</code>) and Seed 44 (<code>+5.6 pp</code>) favored <code>E3</code>, while Seed 43 dropped <code>−10.0 pp</code> due to policy drift under <code>β=0</code> (no KL anchor to <code>E1</code>), yielding a 3-seed pooled <code>E3 − E2</code> of <strong><code>−0.37 pp</code> (95% CI <code>[−4.07, +3.33]</code>)</strong>. Pre-registering seeds 43 &amp; 44 <em>before</em> looking at <code>E2</code>/<code>E3</code> test numbers prevented an overclaimed single-seed finding.</li>
               <li><strong>BIRD Mini-Dev 2026 (Test A):</strong> All 5 1.5B arms scored <code>1.3%–3.3%</code> on the hint-stripped <code>2026</code> subset (114/150 challenging), while SFT lifted executable SQL validity from <code>40.7% → 58.0%</code> and controlled RL caused zero forgetting (<code>2.2%</code> vs <code>2.0%</code>).</li>
+              <li><strong>Scaling Reference (Figure 6 — 1.5B → 7B → Gemini 2.5 Flash → Gemini 4 Argon):</strong> Accidental matches drop monotonically with model capability — <code>95.7%</code> (<code>E0</code> 1.5B) → <code>48.1%</code> (<code>E1</code> 1.5B SFT, which beat frozen 7B <code>28.3%</code>!) → <code>35.4%</code> (<code>Qwen2.5-Coder-7B</code>) → <code>28.1%</code> (<code>gemini-2.5-flash</code>, <code>53.9%</code> R2, still <code>42.9%</code> FP on unseen templates) → <strong><code>5.2%</code> (<code>9/174</code>) on next-gen <code>gemini-4-argon</code></strong>, which surged to <strong><code>77.3%</code> on BIRD Test A</strong> and <strong><code>91.7%</code> on Test B <code>R2</code></strong> (<code>100%</code> on <code>join_grain_sum</code>, <code>weighted_rate</code>, <code>cte_above_family_avg</code>, and <code>having_ratio_threshold</code>). Auditing <code>gemini-4-argon</code>'s 9 remaining FPs uncovered both a subtle gold-SQL <code>COALESCE</code> edge case (6/9 on <code>null_handling</code>) and 3 genuine missed filter/casing bugs caught only by <code>R2</code>!</li>
               <li><strong>Full write-up &amp; cards:</strong> Read the complete analysis, qualitative traces, and next ablations (e.g., <code>β &gt; 0</code> KL anchoring &amp; larger RL scale) in <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/reports/RESEARCH_REPORT.md">RESEARCH_REPORT.md</a>, <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/reports/MODEL_CARD.md">MODEL_CARD.md</a>, and <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/reports/DATA_CARD.md">DATA_CARD.md</a>.</li>
             </ul>
           </div>
@@ -1551,6 +1559,40 @@ GROUP BY s.store_id;</pre>
               <td class="num"><strong>28.9% ± 5.4%</strong></td>
               <td class="num">47.6% ± 3.1%</td>
             </tr>
+            
+            <tr style="background:#f8fafc;">
+              <td><strong>Ref_Qwen7B</strong> <em>(7B ref)</em></td>
+              <td>Frozen <code>Qwen2.5-Coder-7B-Instruct</code> (4-bit)</td>
+              <td>Zero-Shot Scale Ref</td>
+              <td><span class="pill pill-done">Reference</span></td>
+              <td class="num">4.7% (7/150)</td>
+              <td class="num">43.9% (79/180)</td>
+              <td class="num"><strong>28.3% (51/180)</strong></td>
+              <td class="num">35.4% (28/79)</td>
+            </tr>
+            <tr style="background:#f8fafc;">
+              <td><strong>Ref_Gemini25Flash</strong></td>
+              <td><code>gemini-2.5-flash</code> (Vertex AI, thinking=1024)</td>
+              <td>Zero-Shot Mid-Tier Ref</td>
+              <td><span class="pill pill-done">Reference</span></td>
+              <td class="num">23.3% (35/150)</td>
+              <td class="num">75.0% (135/180)</td>
+              <td class="num"><strong>53.9% (97/180)</strong></td>
+              <td class="num">28.1% (38/135)</td>
+            </tr>
+            
+            
+            <tr style="background:#faf5ff;">
+              <td><strong>Ref_Gemini4Argon</strong></td>
+              <td><code>gemini-4-argon</code> (Vertex AI global)</td>
+              <td>Zero-Shot Frontier Ref</td>
+              <td><span class="pill pill-done">Reference</span></td>
+              <td class="num"><strong>77.3%</strong> (116/150)</td>
+              <td class="num">96.7% (174/180)</td>
+              <td class="num"><strong>91.7% (165/180)</strong></td>
+              <td class="num"><strong>5.2%</strong> (9/174)</td>
+            </tr>
+            
           </tbody>
         </table>
       </div>

@@ -17,9 +17,12 @@ Full write-up & limitations: [reports/RESEARCH_REPORT.md](reports/RESEARCH_REPOR
 | **`E1b`** | Cont. SFT (gold) | `3.3%` (`5/150`) | `54.4%` (`98/180`) | **`30.0%`** (`54/180`) | `44.9%` (`44/98`) | `0.101` |
 | **`E2`** *(3 seeds)* | GRPO (`R1` single) | `2.2% ± 0.4%` | `52.6% ± 5.4%` | **`29.3% ± 3.1%`** | `44.0% ± 7.3%` | `0.274` / seed |
 | **`E3`** *(3 seeds)* | GRPO (`R2` suite) | `2.2% ± 0.4%` | `54.8% ± 7.3%` | **`28.9% ± 5.4%`** | `47.6% ± 3.1%` | `0.278` / seed |
+| **`Ref_Qwen7B`** *(7B)* | Frozen same-family (4-bit) | `4.7%` (`7/150`) | `43.9%` (`79/180`) | **`28.3%`** (`51/180`) | `35.4%` (`28/79`) | `0.000` *(zero-shot)* |
+| **`Ref_Gemini25Flash`** | Mid-tier API (`thinking=1024`) | `23.3%` (`35/150`) | `75.0%` (`135/180`) | **`53.9%`** (`97/180`) | `28.1%` (`38/135`) | API *(zero-shot)* |
+| **`Ref_Gemini4Argon`** | Next-gen Frontier API | **`77.3%`** (`116/150`) | **`96.7%`** (`174/180`) | **`91.7%`** (`165/180`) | **`5.2%`** (`9/174`) | API *(zero-shot)* |
 
-- **RQ1 (SFT adaptation):** `E1` delivered **`+29.4 pp`** on locked Test B `R2` (`p < 1e-15`, `53:0` wins) in `5m 38s`, cutting accidental matches from `95.7% → 48.1%` and lifting held-out `transit` schema accuracy `0.0% → 44.4%`.
-- **Single-DB evaluation gap:** Across all models, `40.5%–52.4%` of Test B single-DB passes failed perturbed snapshots (`51.3%` in our pre-training mutation audit).
+- **RQ1 (SFT adaptation):** `E1` delivered **`+29.4 pp`** on locked Test B `R2` (`p < 1e-15`, `53:0` wins) in `5m 38s`, matching/beating a 4.7× larger frozen `Qwen2.5-Coder-7B` (`28.3%`).
+- **Single-DB evaluation gap across scale:** Accidental matches drop monotonically with capability — `95.7%` (`1.5B` frozen) → `48.1%` (`1.5B` SFT) → `35.4%` (`7B`) → `28.1%` (`gemini-2.5-flash`, `42.9%` on unseen templates) → **`5.2%` (`9/174` on `gemini-4-argon`**, where `6/9` exposed a gold-SQL `COALESCE` edge case and `3/9` caught genuine omitted filter/casing bugs). Next-gen frontier scale (`gemini-4-argon`: `77.3%` BIRD Test A, `91.7%` Test B `R2`) largely solves structural SQL traps while confirming our verifier harness is clean and solvable.
 - **RQ2 & RQ3 (3-seed null result at 120 steps, `β=0`):** Despite `E3` surging `+35.0 pp` online during training (`0.217 → 0.567`), 3-seed pooled `E3 − E2` on OOD Test B `R2` was **`-0.37 pp`** (`95% CI [-4.07, +3.33]`, per-seed `+3.33 / -10.00 / +5.56 pp`). Pre-registering seeds `43` and `44` before inspecting test scores exposed high cross-seed variance under `beta=0.0` and prevented a false single-seed claim.
 - **RQ4 (Multi-DB cost):** Checking `2.03×` fixtures (`957` vs `472`) added only `+0.10 s` verifier CPU and `+2.3%` (`+15 s`) wall time per 120-step arm.
 

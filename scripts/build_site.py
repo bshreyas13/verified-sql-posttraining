@@ -149,6 +149,9 @@ def build_site() -> None:
     e2_s44 = _read_json(REPO_ROOT / "artifacts/train/E2_s44/manifest.json")
     e3_s44 = _read_json(REPO_ROOT / "artifacts/train/E3_s44/manifest.json")
     final_metrics = _read_json(REPO_ROOT / "artifacts/day9/final_metrics.json")
+    ref_qwen7b = _read_json(REPO_ROOT / "artifacts/eval/final_Ref_Qwen7B/summary.json")
+    ref_gemini = _read_json(REPO_ROOT / "artifacts/eval/final_Ref_Gemini25Flash/summary.json")
+    ref_gemini4 = _read_json(REPO_ROOT / "artifacts/eval/final_Ref_Gemini4Argon/summary.json")
     report_ready = (REPO_ROOT / "reports/RESEARCH_REPORT.md").is_file()
 
     # Sync plot PNGs into docs/assets/plots/
@@ -853,6 +856,13 @@ def build_site() -> None:
             <div class="chart-frame" style="padding:0.45rem;">{_fig_tag("final_fig4_template_schema_heatmap.png", "Figure 4 template heatmap")}</div>
           </div>
 
+          {f'''
+          <div class="card" style="margin-bottom:1rem;">
+            <h3 style="margin-bottom:0.65rem;">Figure 6 — Scaling Reference: 1.5B Local → 7B Local → Gemini 2.5 Flash → Gemini 4 Argon</h3>
+            <div class="chart-frame" style="padding:0.45rem;">{_fig_tag("final_fig6_scaling_reference.png", "Figure 6 scaling reference")}</div>
+          </div>
+          ''' if (ref_qwen7b and ref_gemini) else ""}
+
           <div class="explainer">
             <h4>How to Read the Final 3-Seed Results &amp; Why Multi-Seed Pre-Registration Mattered</h4>
             <ul>
@@ -860,6 +870,7 @@ def build_site() -> None:
               <li><strong>Single-DB false positives stay huge on OOD tasks:</strong> Even after SFT and RL, <code>44%–48%</code> of single-DB passes on Test B failed at least one of the 5 perturbed variants — rising to <code>64%–72%</code> on unseen templates. Multi-instance verification is essential for <em>measuring</em> reliability even when short-horizon RL hasn't closed the gap yet.</li>
               <li><strong>RQ2 &amp; RQ3 (Honest 3-seed null result at 120 steps):</strong> Although <code>E3</code> surged <code>+35.0 pp</code> on online training reward (Figure 3), online gains did not transfer to OOD Test B beyond <code>E1</code>/<code>E1b</code> (<code>30.0%</code>). Seed 42 (<code>+3.3 pp</code>) and Seed 44 (<code>+5.6 pp</code>) favored <code>E3</code>, while Seed 43 dropped <code>−10.0 pp</code> due to policy drift under <code>β=0</code> (no KL anchor to <code>E1</code>), yielding a 3-seed pooled <code>E3 − E2</code> of <strong><code>−0.37 pp</code> (95% CI <code>[−4.07, +3.33]</code>)</strong>. Pre-registering seeds 43 &amp; 44 <em>before</em> looking at <code>E2</code>/<code>E3</code> test numbers prevented an overclaimed single-seed finding.</li>
               <li><strong>BIRD Mini-Dev 2026 (Test A):</strong> All 5 1.5B arms scored <code>1.3%–3.3%</code> on the hint-stripped <code>2026</code> subset (114/150 challenging), while SFT lifted executable SQL validity from <code>40.7% → 58.0%</code> and controlled RL caused zero forgetting (<code>2.2%</code> vs <code>2.0%</code>).</li>
+              <li><strong>Scaling Reference (Figure 6 — 1.5B → 7B → Gemini 2.5 Flash → Gemini 4 Argon):</strong> Accidental matches drop monotonically with model capability — <code>95.7%</code> (<code>E0</code> 1.5B) → <code>48.1%</code> (<code>E1</code> 1.5B SFT, which beat frozen 7B <code>28.3%</code>!) → <code>35.4%</code> (<code>Qwen2.5-Coder-7B</code>) → <code>28.1%</code> (<code>gemini-2.5-flash</code>, <code>53.9%</code> R2, still <code>42.9%</code> FP on unseen templates) → <strong><code>5.2%</code> (<code>9/174</code>) on next-gen <code>gemini-4-argon</code></strong>, which surged to <strong><code>77.3%</code> on BIRD Test A</strong> and <strong><code>91.7%</code> on Test B <code>R2</code></strong> (<code>100%</code> on <code>join_grain_sum</code>, <code>weighted_rate</code>, <code>cte_above_family_avg</code>, and <code>having_ratio_threshold</code>). Auditing <code>gemini-4-argon</code>'s 9 remaining FPs uncovered both a subtle gold-SQL <code>COALESCE</code> edge case (6/9 on <code>null_handling</code>) and 3 genuine missed filter/casing bugs caught only by <code>R2</code>!</li>
               <li><strong>Full write-up &amp; cards:</strong> Read the complete analysis, qualitative traces, and next ablations (e.g., <code>β &gt; 0</code> KL anchoring &amp; larger RL scale) in <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/reports/RESEARCH_REPORT.md">RESEARCH_REPORT.md</a>, <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/reports/MODEL_CARD.md">MODEL_CARD.md</a>, and <a href="https://github.com/bshreyas13/verified-sql-posttraining/blob/main/reports/DATA_CARD.md">DATA_CARD.md</a>.</li>
             </ul>
           </div>
@@ -1771,6 +1782,40 @@ GROUP BY s.store_id;</pre>
               <td class="num"><strong>{f"{100*final_metrics['multiseed']['summary']['E3']['test_b_r2']['mean']:.1f}% ± {100*final_metrics['multiseed']['summary']['E3']['test_b_r2']['sd']:.1f}%" if (final_metrics and final_metrics.get('multiseed')) else "—"}</strong></td>
               <td class="num">{f"{100*final_metrics['multiseed']['summary']['E3']['accidental_match_rate']['mean']:.1f}% ± {100*final_metrics['multiseed']['summary']['E3']['accidental_match_rate']['sd']:.1f}%" if (final_metrics and final_metrics.get('multiseed')) else "—"}</td>
             </tr>
+            {f'''
+            <tr style="background:#f8fafc;">
+              <td><strong>Ref_Qwen7B</strong> <em>(7B ref)</em></td>
+              <td>Frozen <code>Qwen2.5-Coder-7B-Instruct</code> (4-bit)</td>
+              <td>Zero-Shot Scale Ref</td>
+              <td><span class="pill pill-done">Reference</span></td>
+              <td class="num">{_pct(ref_qwen7b['datasets']['bird_minidev_test_subset']['metrics']['single_exec_acc'])} ({ref_qwen7b['datasets']['bird_minidev_test_subset']['metrics']['single_exec_count']}/150)</td>
+              <td class="num">{_pct(ref_qwen7b['datasets']['controlled_test_b']['metrics']['single_exec_acc'])} ({ref_qwen7b['datasets']['controlled_test_b']['metrics']['single_exec_count']}/180)</td>
+              <td class="num"><strong>{_pct(ref_qwen7b['datasets']['controlled_test_b']['metrics']['suite_exec_acc'])} ({ref_qwen7b['datasets']['controlled_test_b']['metrics']['suite_exec_count']}/180)</strong></td>
+              <td class="num">{_pct(ref_qwen7b['datasets']['controlled_test_b']['metrics']['accidental_match_task_rate'])} ({ref_qwen7b['datasets']['controlled_test_b']['metrics']['accidental_match_task_count']}/{ref_qwen7b['datasets']['controlled_test_b']['metrics']['accidental_match_task_denom']})</td>
+            </tr>
+            <tr style="background:#f8fafc;">
+              <td><strong>Ref_Gemini25Flash</strong></td>
+              <td><code>gemini-2.5-flash</code> (Vertex AI, thinking=1024)</td>
+              <td>Zero-Shot Mid-Tier Ref</td>
+              <td><span class="pill pill-done">Reference</span></td>
+              <td class="num">{_pct(ref_gemini['datasets']['bird_minidev_test_subset']['metrics']['single_exec_acc'])} ({ref_gemini['datasets']['bird_minidev_test_subset']['metrics']['single_exec_count']}/150)</td>
+              <td class="num">{_pct(ref_gemini['datasets']['controlled_test_b']['metrics']['single_exec_acc'])} ({ref_gemini['datasets']['controlled_test_b']['metrics']['single_exec_count']}/180)</td>
+              <td class="num"><strong>{_pct(ref_gemini['datasets']['controlled_test_b']['metrics']['suite_exec_acc'])} ({ref_gemini['datasets']['controlled_test_b']['metrics']['suite_exec_count']}/180)</strong></td>
+              <td class="num">{_pct(ref_gemini['datasets']['controlled_test_b']['metrics']['accidental_match_task_rate'])} ({ref_gemini['datasets']['controlled_test_b']['metrics']['accidental_match_task_count']}/{ref_gemini['datasets']['controlled_test_b']['metrics']['accidental_match_task_denom']})</td>
+            </tr>
+            ''' if (ref_qwen7b and ref_gemini) else ""}
+            {f'''
+            <tr style="background:#faf5ff;">
+              <td><strong>Ref_Gemini4Argon</strong></td>
+              <td><code>gemini-4-argon</code> (Vertex AI global)</td>
+              <td>Zero-Shot Frontier Ref</td>
+              <td><span class="pill pill-done">Reference</span></td>
+              <td class="num"><strong>{_pct(ref_gemini4['datasets']['bird_minidev_test_subset']['metrics']['single_exec_acc'])}</strong> ({ref_gemini4['datasets']['bird_minidev_test_subset']['metrics']['single_exec_count']}/150)</td>
+              <td class="num">{_pct(ref_gemini4['datasets']['controlled_test_b']['metrics']['single_exec_acc'])} ({ref_gemini4['datasets']['controlled_test_b']['metrics']['single_exec_count']}/180)</td>
+              <td class="num"><strong>{_pct(ref_gemini4['datasets']['controlled_test_b']['metrics']['suite_exec_acc'])} ({ref_gemini4['datasets']['controlled_test_b']['metrics']['suite_exec_count']}/180)</strong></td>
+              <td class="num"><strong>{_pct(ref_gemini4['datasets']['controlled_test_b']['metrics']['accidental_match_task_rate'])}</strong> ({ref_gemini4['datasets']['controlled_test_b']['metrics']['accidental_match_task_count']}/{ref_gemini4['datasets']['controlled_test_b']['metrics']['accidental_match_task_denom']})</td>
+            </tr>
+            ''' if ref_gemini4 else ""}
           </tbody>
         </table>
       </div>

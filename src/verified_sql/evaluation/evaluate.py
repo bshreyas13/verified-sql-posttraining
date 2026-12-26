@@ -57,6 +57,7 @@ def load_model_and_tokenizer(
     *,
     adapter_path: str | Path | None = None,
     local_files_only: bool = True,
+    load_in_4bit: bool = False,
 ):
     model_id = model_cfg["model_id"]
     revision = model_cfg["revision"]
@@ -74,14 +75,26 @@ def load_model_and_tokenizer(
     tokenizer.padding_side = "left"
 
     dtype = torch.bfloat16 if str(model_cfg["dtype"]).lower() == "bfloat16" else torch.float16
-    model = AutoModelForCausalLM.from_pretrained(
-        model_id,
-        revision=revision,
-        local_files_only=local_files_only,
-        trust_remote_code=trust_remote_code,
-        dtype=dtype,
-        attn_implementation=model_cfg["attn_implementation"],
-    )
+    load_kwargs: dict[str, Any] = {
+        "revision": revision,
+        "local_files_only": local_files_only,
+        "trust_remote_code": trust_remote_code,
+        "attn_implementation": model_cfg["attn_implementation"],
+    }
+    if load_in_4bit:
+        from transformers import BitsAndBytesConfig
+
+        load_kwargs["quantization_config"] = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=dtype,
+            bnb_4bit_use_double_quant=True,
+        )
+        load_kwargs["device_map"] = "auto"
+    else:
+        load_kwargs["dtype"] = dtype
+
+    model = AutoModelForCausalLM.from_pretrained(model_id, **load_kwargs)
 
     if adapter_path is not None:
         adapter_dir = Path(adapter_path)
@@ -89,7 +102,8 @@ def load_model_and_tokenizer(
             raise FileNotFoundError(f"LoRA adapter path not found: {adapter_dir}")
         model = PeftModel.from_pretrained(model, str(adapter_dir), is_trainable=False)
 
-    model = model.to(device)
+    if not load_in_4bit:
+        model = model.to(device)
     model.eval()
     return model, tokenizer
 
@@ -434,6 +448,10 @@ def evaluate_dataset(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate SQL generation models on BIRD or controlled datasets.")
     parser.add_argument("--model-config", default="configs/model_5070ti.yaml")
+    parser.add_argument("--model-id", default=None, help="Optional HF model ID override (e.g. Qwen/Qwen2.5-Coder-7B-Instruct).")
+    parser.add_argument("--model-revision", default=None, help="Optional HF model revision override.")
+    parser.add_argument("--load-in-4bit", action="store_true", help="Load base model in 4-bit NF4 via bitsandbytes.")
+    parser.add_argument("--allow-download", action="store_true", help="Allow HF Hub download if model is not cached locally.")
     parser.add_argument("--adapter", default=None, help="Optional PEFT LoRA adapter directory.")
     parser.add_argument("--run-name", required=True, help="Label such as E0_val or E1_val.")
     parser.add_argument("--datasets", nargs="+", required=True, help="JSONL dataset paths to evaluate.")
@@ -456,14 +474,23 @@ def main() -> None:
         _check_locked_guard(dp, allow_locked_test=args.allow_locked_test)
 
     model_cfg = load_model_config(args.model_config)
+    if args.model_id:
+        model_cfg["model_id"] = args.model_id
+    if args.model_revision:
+        model_cfg["revision"] = args.model_revision
     bird_db_root = Path(args.bird_db_root)
     bird_db_index = index_sqlite_databases(bird_db_root) if bird_db_root.exists() else {}
 
     print(
         f"[eval] Loading {model_cfg['model_id']}@{model_cfg['revision']} "
-        f"(adapter={args.adapter or 'none'})..."
+        f"(adapter={args.adapter or 'none'}, 4bit={args.load_in_4bit})..."
     )
-    model, tokenizer = load_model_and_tokenizer(model_cfg, adapter_path=args.adapter)
+    model, tokenizer = load_model_and_tokenizer(
+        model_cfg,
+        adapter_path=args.adapter,
+        local_files_only=not args.allow_download,
+        load_in_4bit=args.load_in_4bit,
+    )
 
     run_dir = Path(args.output_dir) / args.run_name
     run_dir.mkdir(parents=True, exist_ok=True)

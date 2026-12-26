@@ -394,10 +394,119 @@ def plot_fig5_cost_quality(metrics: dict[str, Any], out_path: Path) -> Path:
     return out_path
 
 
+def plot_fig6_scaling_reference(
+    metrics: dict[str, Any],
+    qwen7b_summary: dict[str, Any],
+    gemini25_summary: dict[str, Any],
+    out_path: Path,
+    gemini4_summary: dict[str, Any] | None = None,
+) -> Path:
+    """Scaling reference: 1.5B (E0, E1, E3 3s) vs 7B local vs Gemini 2.5 Flash vs Gemini 4 Argon."""
+    ms = metrics.get("multiseed")
+    e3_bird = 100.0 * (ms["summary"]["E3"]["bird_acc"]["mean"] if ms else metrics["per_arm"]["E3"]["test_a_bird"]["exec_acc"])
+    e3_r1 = 100.0 * (ms["summary"]["E3"]["test_b_r1"]["mean"] if ms else metrics["per_arm"]["E3"]["test_b_controlled"]["single_acc"])
+    e3_r2 = 100.0 * (ms["summary"]["E3"]["test_b_r2"]["mean"] if ms else metrics["per_arm"]["E3"]["test_b_controlled"]["suite_acc"])
+    e3_fp = 100.0 * (ms["summary"]["E3"]["accidental_match_rate"]["mean"] if ms else (metrics["per_arm"]["E3"]["test_b_controlled"]["accidental_match"]["rate"] or 0.0))
+
+    labels = [
+        "E0\n(1.5B)",
+        "E1\n(1.5B SFT)",
+        "E3 (3s)\n(1.5B RL)",
+        "Qwen2.5\n7B (4-bit)",
+        "Gemini 2.5\nFlash",
+    ]
+    bird_vals = [
+        100.0 * metrics["per_arm"]["E0"]["test_a_bird"]["exec_acc"],
+        100.0 * metrics["per_arm"]["E1"]["test_a_bird"]["exec_acc"],
+        e3_bird,
+        100.0 * qwen7b_summary["datasets"]["bird_minidev_test_subset"]["metrics"]["single_exec_acc"],
+        100.0 * gemini25_summary["datasets"]["bird_minidev_test_subset"]["metrics"]["single_exec_acc"],
+    ]
+    r1_vals = [
+        100.0 * metrics["per_arm"]["E0"]["test_b_controlled"]["single_acc"],
+        100.0 * metrics["per_arm"]["E1"]["test_b_controlled"]["single_acc"],
+        e3_r1,
+        100.0 * qwen7b_summary["datasets"]["controlled_test_b"]["metrics"]["single_exec_acc"],
+        100.0 * gemini25_summary["datasets"]["controlled_test_b"]["metrics"]["single_exec_acc"],
+    ]
+    r2_vals = [
+        100.0 * metrics["per_arm"]["E0"]["test_b_controlled"]["suite_acc"],
+        100.0 * metrics["per_arm"]["E1"]["test_b_controlled"]["suite_acc"],
+        e3_r2,
+        100.0 * qwen7b_summary["datasets"]["controlled_test_b"]["metrics"]["suite_exec_acc"],
+        100.0 * gemini25_summary["datasets"]["controlled_test_b"]["metrics"]["suite_exec_acc"],
+    ]
+    fp_vals = [
+        100.0 * (metrics["per_arm"]["E0"]["test_b_controlled"]["accidental_match"]["rate"] or 0.0),
+        100.0 * (metrics["per_arm"]["E1"]["test_b_controlled"]["accidental_match"]["rate"] or 0.0),
+        e3_fp,
+        100.0 * (qwen7b_summary["datasets"]["controlled_test_b"]["metrics"]["accidental_match_task_rate"] or 0.0),
+        100.0 * (gemini25_summary["datasets"]["controlled_test_b"]["metrics"]["accidental_match_task_rate"] or 0.0),
+    ]
+    c_bird = ["#64748b", "#2563eb", "#059669", "#0891b2", "#ea580c"]
+
+    if gemini4_summary is not None:
+        labels.append("Gemini 4\nArgon")
+        bird_vals.append(100.0 * gemini4_summary["datasets"]["bird_minidev_test_subset"]["metrics"]["single_exec_acc"])
+        r1_vals.append(100.0 * gemini4_summary["datasets"]["controlled_test_b"]["metrics"]["single_exec_acc"])
+        r2_vals.append(100.0 * gemini4_summary["datasets"]["controlled_test_b"]["metrics"]["suite_exec_acc"])
+        fp_vals.append(100.0 * (gemini4_summary["datasets"]["controlled_test_b"]["metrics"]["accidental_match_task_rate"] or 0.0))
+        c_bird.append("#9333ea")
+
+    x = np.arange(len(labels))
+    w = 0.36
+    fig, axes = plt.subplots(1, 2, figsize=(15.0, 5.2), dpi=160)
+    fig.patch.set_facecolor("white")
+    fig.suptitle("Does Model Scale Solve SQL Reliability? 1.5B Local → 7B Local → Gemini 2.5 Flash → Gemini 4 Argon", fontsize=12.8, fontweight="bold")
+
+    # Panel 1: BIRD Test A scaling
+    b0 = axes[0].bar(x, bird_vals, width=0.58, color=c_bird, edgecolor="#0f172a", linewidth=0.6)
+    axes[0].set_title("Test A: BIRD Mini-Dev 2026 (N=150) — Frontier Scale Unlocks 77%")
+    axes[0].set_ylabel("Execution Accuracy (%)")
+    axes[0].set_xticks(x)
+    axes[0].set_xticklabels(labels, fontsize=8.4)
+    axes[0].set_ylim(0, max(bird_vals) + 14)
+    axes[0].grid(axis="y", alpha=0.3)
+    for bar, v in zip(b0, bird_vals):
+        axes[0].text(bar.get_x() + bar.get_width() / 2, v + 1.2, f"{v:.1f}%", ha="center", va="bottom", fontsize=8.6, fontweight="bold")
+
+    # Panel 2: Test B R1 vs R2 + FP callouts across scale
+    axes[1].bar(x - w / 2, r1_vals, width=w, color="#f59e0b", edgecolor="#78350f", linewidth=0.6, label="Single-DB R1 (base)")
+    axes[1].bar(x + w / 2, r2_vals, width=w, color="#059669", edgecolor="#064e3b", linewidth=0.6, label="Multi-DB Suite R2 (all 6)")
+    axes[1].set_title("Test B (N=180): FP Drops 95.7% → 28.1% → 5.2% at Frontier")
+    axes[1].set_ylabel("Accuracy (%)")
+    axes[1].set_xticks(x)
+    axes[1].set_xticklabels(labels, fontsize=8.4)
+    axes[1].set_ylim(0, max(r1_vals) + 22)
+    axes[1].grid(axis="y", alpha=0.3)
+    axes[1].legend(frameon=True, facecolor="white", fontsize=8.3, loc="upper left")
+    for i, (v1, v2, fp) in enumerate(zip(r1_vals, r2_vals, fp_vals)):
+        axes[1].text(x[i] - w / 2, v1 + 1.1, f"{v1:.1f}%", ha="center", va="bottom", fontsize=7.6, color="#92400e", fontweight="bold")
+        axes[1].text(x[i] + w / 2, v2 + 1.1, f"{v2:.1f}%", ha="center", va="bottom", fontsize=7.6, color="#065f46", fontweight="bold")
+        top_y = max(v1, v2) + 8.0
+        axes[1].text(
+            x[i],
+            top_y,
+            f"FP: {fp:.1f}%",
+            ha="center",
+            va="bottom",
+            fontsize=7.6,
+            color="#b45309",
+            bbox=dict(boxstyle="round,pad=0.22", facecolor="#fffbeb", edgecolor="#fde68a", lw=0.8),
+        )
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.tight_layout()
+    fig.savefig(out_path)
+    plt.close(fig)
+    return out_path
+
+
 def generate_all_final_plots(
     metrics_path: Path,
     train_root: Path,
     plot_dir: Path,
+    eval_root: Path = Path("artifacts/eval"),
 ) -> list[Path]:
     metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
     e2_groups = [
@@ -417,6 +526,19 @@ def generate_all_final_plots(
         plot_fig4_template_schema_heatmap(metrics, plot_dir / "final_fig4_template_schema_heatmap.png"),
         plot_fig5_cost_quality(metrics, plot_dir / "final_fig5_cost_quality.png"),
     ]
+    q7b_path = eval_root / "final_Ref_Qwen7B" / "summary.json"
+    gem_path = eval_root / "final_Ref_Gemini25Flash" / "summary.json"
+    gem4_path = eval_root / "final_Ref_Gemini4Argon" / "summary.json"
+    if q7b_path.is_file() and gem_path.is_file():
+        outputs.append(
+            plot_fig6_scaling_reference(
+                metrics,
+                json.loads(q7b_path.read_text(encoding="utf-8")),
+                json.loads(gem_path.read_text(encoding="utf-8")),
+                plot_dir / "final_fig6_scaling_reference.png",
+                gemini4_summary=json.loads(gem4_path.read_text(encoding="utf-8")) if gem4_path.is_file() else None,
+            )
+        )
     return outputs
 
 
